@@ -85,6 +85,9 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
         db.insert("reviews", null, values("sender" to sender, "body" to body, "received_at" to receivedAt))
     }
 
+    fun reviewCountFrom(sender: String): Int =
+        query("SELECT COUNT(*) FROM reviews WHERE sender = ?", sender) { getInt(0) }.first()
+
     fun reviews(): List<Review> =
         query("SELECT id, sender, body, received_at FROM reviews ORDER BY received_at DESC") {
             Review(getLong(0), getString(1), getString(2), getLong(3))
@@ -113,6 +116,14 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
 
     fun accountById(id: Long): Account? =
         query("SELECT id, kind, name, source_key FROM accounts WHERE id = ?", id) { account(0) }.firstOrNull()
+
+    // The sender's account with the most entries, for linking a payment network to it.
+    fun busiestAccountOf(sender: String): Account? =
+        query(
+            """SELECT a.id, a.kind, a.name, a.source_key FROM accounts a LEFT JOIN postings p ON p.account_id = a.id
+               WHERE a.source_key LIKE ? ESCAPE '\' GROUP BY a.id ORDER BY COUNT(p.entry_id) DESC LIMIT 1""",
+            "sms:" + sender.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + ":%",
+        ) { account(0) }.firstOrNull()
 
     fun accountByKey(key: String): Account? =
         query("SELECT id, kind, name, source_key FROM accounts WHERE source_key = ?", key) { account(0) }.firstOrNull()
@@ -235,9 +246,7 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
 
     fun close() = db.close()
 
-    // The opening balance is whatever makes the oldest bank-reported balance true, so it is redone after every change.
-    // Balance fix-ups are always rebuilt: the oldest checkpoint sets the opening balance,
-    // and each later balance the user typed in gets a correction at that moment.
+    // Rebuilt after every change: the oldest checkpoint sets the opening, each later typed balance adds a correction.
     private fun reanchor(accountId: Long) {
         val anchors = query("SELECT at, paisa, manual FROM checkpoints WHERE account_id = ? ORDER BY at", accountId) {
             Triple(getLong(0), getLong(1), getInt(2) == 1)

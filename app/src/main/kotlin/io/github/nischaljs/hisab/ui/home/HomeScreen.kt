@@ -37,8 +37,6 @@ import io.github.nischaljs.hisab.ledger.AccountKind
 import io.github.nischaljs.hisab.ledger.Balance
 import io.github.nischaljs.hisab.ledger.EntryLine
 import io.github.nischaljs.hisab.ledger.UndecidedSender
-import io.github.nischaljs.hisab.parser.SenderKind
-import io.github.nischaljs.hisab.parser.knownSender
 import io.github.nischaljs.hisab.ui.EmptyState
 import io.github.nischaljs.hisab.ui.EntryRow
 import io.github.nischaljs.hisab.ui.LocalResumeCount
@@ -48,6 +46,7 @@ import io.github.nischaljs.hisab.ui.RowDivider
 import io.github.nischaljs.hisab.ui.ValueRow
 import io.github.nischaljs.hisab.ui.SectionTitle
 import io.github.nischaljs.hisab.ui.SourceQuestion
+import io.github.nischaljs.hisab.ui.bankSenders
 import io.github.nischaljs.hisab.ui.label
 import io.github.nischaljs.hisab.ui.period
 import io.github.nischaljs.hisab.ui.rememberLedger
@@ -99,7 +98,7 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
             received = totals(AccountKind.Income, period).sumOf { it.paisa },
             budgetLimit = budgets(period).sumOf { it.limitPaisa },
             newSenders = undecidedSenders(),
-            moneyBanks = sources().filter { it.isMoney && knownSender(it.sender)?.kind == SenderKind.Bank }.map { it.sender },
+            moneyBanks = bankSenders(sources()),
             reviewCount = waiting.size,
             reviews = waiting.take(if (showAllReviews) waiting.size else REVIEWS_SHOWN + 2).map { review ->
                 val guess = app.intake.guess(review)

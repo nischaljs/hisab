@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import io.github.nischaljs.hisab.R
 import io.github.nischaljs.hisab.hisab
 import io.github.nischaljs.hisab.ledger.Account
@@ -40,8 +41,8 @@ import io.github.nischaljs.hisab.ui.rupees
 
 private sealed interface Phase {
     data object Check : Phase
-    data object Fix : Phase
-    data class Category(val transaction: Transaction) : Phase
+    data class Fix(val review: Review, val guess: Transaction?) : Phase
+    data class Category(val review: Review, val transaction: Transaction) : Phase
     data object Saving : Phase
     data class Learned(val alsoRead: Int) : Phase
 }
@@ -58,7 +59,8 @@ private data class TeachData(
 // One message at a time: check Hisab's reading, pick a category, see what it learned.
 @Composable
 internal fun TeachStep(onDone: () -> Unit) {
-    val app = LocalContext.current.hisab
+    val context = LocalContext.current
+    val app = context.hisab
     var phase by remember { mutableStateOf<Phase>(Phase.Check) }
     val data = rememberLedger(TeachData()) {
         val waiting = reviewsFromMoneySources()
@@ -78,20 +80,21 @@ internal fun TeachStep(onDone: () -> Unit) {
             onPrimary = { phase = Phase.Check },
         )
         Phase.Saving -> StepPage(title = stringResource(R.string.teach_saving))
-        else -> {
-            review ?: return
-            when (current) {
-                Phase.Check -> CheckPage(review, data.guess, data.left, onRight = { phase = Phase.Category(data.guess!!) }, onFix = { phase = Phase.Fix }, onLater = onDone)
-                Phase.Fix -> FixPage(review, data.guess, onDone = { phase = Phase.Category(it) }, onNotPayment = {
-                    app.intake.dismiss(review, notMoneySender = false)
-                    phase = Phase.Check
-                })
-                is Phase.Category -> CategoryPage(current.transaction, if (current.transaction.direction == Direction.Out) data.spending else data.income) { categoryId ->
-                    phase = Phase.Saving
-                    app.intake.confirm(review, current.transaction, categoryId) { alsoRead -> phase = Phase.Learned(alsoRead) }
-                }
-                else -> Unit
+        // Fix and Category keep their own message, so a new SMS arriving meanwhile cannot swap it.
+        is Phase.Fix -> FixPage(current.review, current.guess, onDone = { phase = Phase.Category(current.review, it) }, onNotPayment = {
+            app.intake.dismiss(current.review, notMoneySender = false)
+            phase = Phase.Check
+        })
+        is Phase.Category -> CategoryPage(current.transaction, if (current.transaction.direction == Direction.Out) data.spending else data.income) { categoryId ->
+            phase = Phase.Saving
+            app.intake.confirm(current.review, current.transaction, categoryId) { alsoRead ->
+                ContextCompat.getMainExecutor(context).execute { phase = Phase.Learned(alsoRead) }
             }
+        }
+        Phase.Check -> {
+            review ?: return
+            val guess = data.guess
+            CheckPage(review, guess, data.left, onRight = { phase = Phase.Category(review, guess!!) }, onFix = { phase = Phase.Fix(review, guess) }, onLater = onDone)
         }
     }
 }

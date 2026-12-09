@@ -23,9 +23,14 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         }
     }
 
-    fun confirm(review: Review, transaction: Transaction, categoryId: Long, done: (settled: Int) -> Unit = {}) = enqueue {
+    fun confirm(review: Review, transaction: Transaction, categoryId: Long, done: (settled: Int) -> Unit = {}) {
+        var settled = 0
+        enqueue(done = { done(settled) }) { settled = confirmNow(review, transaction, categoryId) }
+    }
+
+    private fun confirmNow(review: Review, transaction: Transaction, categoryId: Long): Int {
         val message = review.toMessage()
-        val waitingBefore = ledger.reviews().size
+        val waitingBefore = ledger.reviewCountFrom(review.sender)
         ledger.atomically<Unit> {
             if (!dropReview(review.id)) return@atomically
             if (source(review.sender) == null) decideSource(review.sender, isMoney = true)
@@ -34,7 +39,7 @@ class Intake(private val ledgerProvider: () -> Ledger) {
             transaction.counterparty?.let { rememberCategory(it, categoryId) }
         }
         settleWaitingReviews()
-        done((waitingBefore - 1 - ledger.reviews().size).coerceAtLeast(0))
+        return (waitingBefore - 1 - ledger.reviewCountFrom(review.sender)).coerceAtLeast(0)
     }
 
     // Re-reads waiting messages with the current rules, so rule changes also clear old cards.
@@ -45,9 +50,9 @@ class Intake(private val ledgerProvider: () -> Ledger) {
     }
 
     // A payment network such as connectIPS can book into the bank account it takes money from.
-    fun decideSource(sender: String, isMoney: Boolean, paysFrom: String? = null, done: () -> Unit = {}) = enqueue(done) {
+    fun decideSource(sender: String, isMoney: Boolean, paysFrom: String? = null, linkedAccountId: Long? = null, done: () -> Unit = {}) = enqueue(done) {
         ledger.atomically<Unit> {
-            decideSource(sender, isMoney, paysFrom?.let { mainAccountOf(it).id })
+            decideSource(sender, isMoney, paysFrom?.let { (busiestAccountOf(it) ?: mainAccountOf(it)).id } ?: linkedAccountId)
         }
         settleWaitingReviews()
     }

@@ -188,7 +188,7 @@
     <string name="setup_found_title">Here is what Hisab found</string>
     <string name="setup_found_body">%1$d messages from the last 6 months.</string>
     <string name="setup_found_payments">Look like payments</string>
-    <string name="setup_found_payments_note">Next, you choose which of these to track.</string>
+    <string name="setup_found_payments_note">You choose which of these to track.</string>
     <string name="setup_found_network">Phone network</string>
     <string name="setup_found_network_note">Ncell, NTC and similar. About airtime, not your money. Skipped.</string>
     <string name="setup_found_codes">Codes and offers</string>

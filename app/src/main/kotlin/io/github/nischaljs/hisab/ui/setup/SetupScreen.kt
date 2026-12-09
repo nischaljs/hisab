@@ -42,6 +42,7 @@ import io.github.nischaljs.hisab.ledger.UndecidedSender
 import io.github.nischaljs.hisab.parser.SenderKind
 import io.github.nischaljs.hisab.parser.knownSender
 import io.github.nischaljs.hisab.ui.SourceQuestion
+import io.github.nischaljs.hisab.ui.bankSenders
 import io.github.nischaljs.hisab.ui.home.SMS_PERMISSIONS
 import io.github.nischaljs.hisab.ui.rememberLedger
 import kotlinx.coroutines.Dispatchers
@@ -214,21 +215,24 @@ private data class SourcesData(val loaded: Boolean = false, val senders: List<Un
 
 @Composable
 private fun SourcesStep(onDone: () -> Unit) {
-    val app = LocalContext.current.hisab
+    val context = LocalContext.current
+    val app = context.hisab
     var answered by remember { mutableStateOf(emptySet<String>()) }
+    var saving by remember { mutableStateOf(0) }
     val data = rememberLedger(SourcesData()) {
         SourcesData(
             loaded = true,
             senders = undecidedSenders(),
-            banks = sources().filter { it.isMoney && knownSender(it.sender)?.kind == SenderKind.Bank }.map { it.sender },
+            banks = bankSenders(sources()),
         )
     }
     // Banks first, so a payment network can be linked to a bank already answered.
     val next = data.senders.filter { it.sender !in answered }
         .minByOrNull { if (knownSender(it.sender)?.kind == SenderKind.PaymentNetwork) 1 else 0 }
-    LaunchedEffect(data.loaded, next) { if (data.loaded && next == null) onDone() }
+    // Waits for every answer to be saved, so Teach sees the senders just marked as money.
+    LaunchedEffect(data.loaded, next, saving) { if (data.loaded && next == null && saving == 0) onDone() }
     next ?: return
-    val total = data.senders.size + answered.size
+    val total = (data.senders.map { it.sender } + answered).distinct().size
     StepPage(
         title = "",
         top = {
@@ -241,7 +245,8 @@ private fun SourcesStep(onDone: () -> Unit) {
     ) {
         SourceQuestion(next, data.banks) { isMoney, paysFrom ->
             answered = answered + next.sender
-            app.intake.decideSource(next.sender, isMoney, paysFrom)
+            saving++
+            app.intake.decideSource(next.sender, isMoney, paysFrom) { ContextCompat.getMainExecutor(context).execute { saving-- } }
         }
     }
 }

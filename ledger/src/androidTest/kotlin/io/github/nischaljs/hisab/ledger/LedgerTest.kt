@@ -96,13 +96,19 @@ class LedgerTest {
             old.execSQL("INSERT INTO accounts(kind, name, source_key) VALUES('Asset', 'Cash', 'cash')")
             old.execSQL("INSERT INTO ignored_senders(sender) VALUES('Ncell')")
             old.execSQL("INSERT INTO checkpoints(account_id, at, paisa) VALUES(1, 1000, 5000)")
+            old.execSQL("INSERT INTO entries(occurred_at, currency, note, source) VALUES(0, 'NPR', 'Opening balance', 'opening')")
+            old.execSQL("INSERT INTO postings(entry_id, account_id, paisa) VALUES(1, 1, 5000)")
+            old.execSQL("INSERT INTO entries(occurred_at, currency, note, source) VALUES(2000, 'NPR', 'Balance fixed', 'adjustment')")
+            old.execSQL("INSERT INTO postings(entry_id, account_id, paisa) VALUES(2, 1, 700)")
             old.version = 1
         }
 
         ledger = Ledger.open(context)
+        val cash = ledger.accountByKey(CASH)!!
+        ledger.checkpoint(cash.id, 500, 5_000)
 
         assertEquals(false, ledger.source("Ncell")?.isMoney)
-        assertEquals(5_000L, ledger.balances().first { it.account.key == CASH }.bankPaisa)
+        assertEquals(5_700L, ledger.balances().first { it.account.id == cash.id }.paisa)
     }
 
     @Test

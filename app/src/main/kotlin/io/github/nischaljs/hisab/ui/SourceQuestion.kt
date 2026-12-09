@@ -22,10 +22,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nischaljs.hisab.R
+import io.github.nischaljs.hisab.ledger.Source
 import io.github.nischaljs.hisab.ledger.UndecidedSender
 import io.github.nischaljs.hisab.parser.SenderKind
 import io.github.nischaljs.hisab.parser.knownSender
 import io.github.nischaljs.hisab.parser.senderName
+
+// Tracked senders that hold money themselves; unknown senders count, since most banks are not in the built-in list.
+fun bankSenders(sources: List<Source>): List<String> =
+    sources.filter { it.isMoney && knownSender(it.sender)?.kind.let { kind -> kind != SenderKind.Wallet && kind != SenderKind.PaymentNetwork } }
+        .map { it.sender }
 
 // "Is this sender yours?", then for a payment network "which account does it take money from?"
 @Composable

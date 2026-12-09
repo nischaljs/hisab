@@ -171,7 +171,7 @@ fun SourcesPage(contentPadding: PaddingValues, onBack: () -> Unit) {
                     Text(senderName(source.sender), style = MaterialTheme.typography.bodyLarge)
                     Text(source.sender, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = source.isMoney, onCheckedChange = { app.intake.decideSource(source.sender, it) })
+                Switch(checked = source.isMoney, onCheckedChange = { app.intake.decideSource(source.sender, it, linkedAccountId = source.accountId) })
             }
             RowDivider()
         }
