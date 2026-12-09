@@ -65,7 +65,7 @@ fun TourOverlay(state: TourState, steps: List<TourStep>, onDone: () -> Unit) {
         return
     }
     val hole = state.targets.getValue(step.target).inflate(with(LocalDensity.current) { 8.dp.toPx() })
-    val next = { if (state.step + 1 >= visible.size) onDone() else state.step++ }
+    val next: () -> Unit = { if (state.step + 1 >= visible.size) onDone() else state.step += 1 }
 
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(state.step) { detectTapGestures { next() } }) {
         val scrim = Color.Black.copy(alpha = 0.62f)

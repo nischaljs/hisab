@@ -54,7 +54,7 @@ private fun generalize(segment: String): String {
     if (segment.isEmpty()) return ""
     val pieces = segment.split(" ").filter { it.isNotEmpty() }
     val body = pieces.joinToString("""\s+""") { piece ->
-        if (piece.any { it.isDigit() }) """\S+""" else Regex.escape(piece)
+        if (piece.any { it.isDigit() }) Regex.escape(piece.takeWhile { !it.isLetterOrDigit() }) + """\S+""" else Regex.escape(piece)
     }
     val lead = if (segment.first() == ' ') """\s*""" else ""
     val tail = if (segment.last() == ' ' && pieces.isNotEmpty()) """\s*""" else ""
