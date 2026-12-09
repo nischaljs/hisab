@@ -48,6 +48,7 @@ import io.github.nischaljs.hisab.ui.label
 import io.github.nischaljs.hisab.ui.period
 import io.github.nischaljs.hisab.ui.rememberLedger
 import io.github.nischaljs.hisab.ui.rupees
+import io.github.nischaljs.hisab.ui.tourTarget
 import java.time.YearMonth
 
 private const val REVIEWS_SHOWN = 3
@@ -56,6 +57,7 @@ private data class HomeData(
     val spent: Long = 0,
     val received: Long = 0,
     val budgetLimit: Long = 0,
+    val reviewCount: Int = 0,
     val reviews: List<ReviewItem> = emptyList(),
     val balances: List<Balance> = emptyList(),
     val recent: List<EntryLine> = emptyList(),
@@ -74,6 +76,7 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
     val resumes = LocalResumeCount.current
     var smsAllowed by remember(resumes) { mutableStateOf(SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) }
     var showAllReviews by remember { mutableStateOf(false) }
+    var settled by remember { mutableStateOf(emptySet<Long>()) }
     val askSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         smsAllowed = result.values.all { it }
     }
@@ -81,13 +84,15 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
         if (smsAllowed && !app.prefs.inboxScanned) startInboxScan(context)
     }
 
-    val data = rememberLedger(HomeData(), month) {
+    val data = rememberLedger(HomeData(), month, showAllReviews) {
         val period = month.period()
+        val waiting = reviews()
         HomeData(
             spent = totals(AccountKind.Expense, period).sumOf { it.paisa },
             received = totals(AccountKind.Income, period).sumOf { it.paisa },
             budgetLimit = budgets(period).sumOf { it.limitPaisa },
-            reviews = reviews().map { review ->
+            reviewCount = waiting.size,
+            reviews = waiting.take(if (showAllReviews) waiting.size else REVIEWS_SHOWN + 2).map { review ->
                 val guess = app.intake.guess(review)
                 ReviewItem(review, guess, guess?.counterparty?.let { categoryFor(it) })
             },
@@ -99,7 +104,7 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
     }
 
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.padding(horizontal = 16.dp)) {
-        item { MonthSummary(month, data, Modifier.padding(top = 24.dp, bottom = 8.dp)) }
+        item { MonthSummary(month, data, Modifier.padding(top = 24.dp, bottom = 8.dp).tourTarget("spent")) }
 
         if (!smsAllowed) {
             item {
@@ -114,25 +119,34 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
             item { ScanProgress(running, Modifier.padding(top = 16.dp)) }
         }
 
-        if (data.reviews.isNotEmpty()) {
+        val pending = data.reviews.filter { it.review.id !in settled }
+        val pendingCount = data.reviewCount - (data.reviews.size - pending.size)
+        if (pending.isNotEmpty()) {
             item {
-                SectionTitle(pluralStringResource(R.plurals.review_title, data.reviews.size, data.reviews.size))
+                SectionTitle(pluralStringResource(R.plurals.review_title, pendingCount, pendingCount))
                 Text(stringResource(R.string.review_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val shown = if (showAllReviews) data.reviews else data.reviews.take(REVIEWS_SHOWN)
+            val shown = if (showAllReviews) pending else pending.take(REVIEWS_SHOWN)
             items(shown, key = { "review-${it.review.id}" }) { item ->
-                Column(Modifier.padding(top = 12.dp)) {
+                val first = item == shown.first()
+                Column(Modifier.padding(top = 12.dp).then(if (first) Modifier.tourTarget("review") else Modifier)) {
                     ReviewCard(
                         item = item,
                         spending = data.spending,
                         income = data.income,
-                        onSave = { transaction, category -> app.intake.confirm(item.review, transaction, category) },
-                        onDismiss = { ignore -> app.intake.dismiss(item.review, ignore) },
+                        onSave = { transaction, category ->
+                            settled = settled + item.review.id
+                            app.intake.confirm(item.review, transaction, category)
+                        },
+                        onDismiss = { ignore ->
+                            settled = settled + item.review.id
+                            app.intake.dismiss(item.review, ignore)
+                        },
                     )
                 }
             }
-            if (data.reviews.size > REVIEWS_SHOWN && !showAllReviews) {
-                item { TextButton(onClick = { showAllReviews = true }) { Text(stringResource(R.string.review_show_all, data.reviews.size)) } }
+            if (pendingCount > REVIEWS_SHOWN && !showAllReviews) {
+                item { TextButton(onClick = { showAllReviews = true }) { Text(stringResource(R.string.review_show_all, pendingCount)) } }
             }
         }
 

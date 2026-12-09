@@ -1,6 +1,7 @@
 package io.github.nischaljs.hisab.parser
 
 fun read(message: Message, templates: List<Template>): Reading {
+    if (isSimProvider(message.sender)) return Reading.Ignored
     val text = message.text
     templates.firstNotNullOfOrNull { it.match(text) }?.let { return Reading.Known(it) }
     return guess(text)?.let(Reading::Guess) ?: Reading.Ignored

@@ -1,0 +1,76 @@
+package io.github.nischaljs.hisab.parser
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NepalFormatsTest {
+
+    @Test
+    fun readsBankWithdrawalWithRemarks() {
+        val message = Message(
+            "Nabil_Alert",
+            "Dear Customer, Your 1590000000001 has been withdrawn by NPR 2,000.00 on 07/12/2026 15:08:13, " +
+                "Remarks: MPAY NABIL,12345678 Download App: https://rebrand.ly/nBank",
+            0,
+        )
+        assertEquals(Reading.Guess(Transaction(Direction.Out, 200_000, null, "MPAY NABIL", null)), read(message, emptyList()))
+    }
+
+    @Test
+    fun learnsBankFormatFromOneMessage() {
+        fun deposit(amount: String, remarks: String) = Message(
+            "Nabil_Alert",
+            "Dear Customer, Your 1590000000001 has been deposited by NPR $amount on 08/12/2026 08:27:18, " +
+                "Remarks: $remarks,87654321 Download App: https://rebrand.ly/nBank",
+            0,
+        )
+        val first = deposit("10,000.00", "SALARY DEC")
+        val template = learn(first, (read(first, emptyList()) as Reading.Guess).transaction)!!
+
+        val next = read(deposit("2,500.00", "FROM RAM"), listOf(template))
+
+        assertEquals(Reading.Known(Transaction(Direction.In, 250_000, null, "FROM RAM", null)), next)
+    }
+
+    @Test
+    fun readsConnectIpsMandate() {
+        val message = Message(
+            "NCHL",
+            "Dear customer, Your account has been debited by NPR. 3500 on behalf of 'Nabil Investment E-Mandate'. " +
+                "Thank you for using tokenization service - connectIPS",
+            0,
+        )
+        assertEquals(
+            Reading.Guess(Transaction(Direction.Out, 350_000, null, "Nabil Investment E-Mandate", null)),
+            read(message, emptyList()),
+        )
+    }
+
+    @Test
+    fun ignoresSimProviders() {
+        val airtime = listOf(
+            Message("Ncell Data", "You've already spent Rs. 5 from your balance for data usage.", 0),
+            Message("Ncell", "Your account has been recharged with Rs 100. Your balance is Rs 112.50", 0),
+            Message("1415", "Service Number 9800000000 has been credited for 49.02Rupees, your new balance is 167.56Rupees", 0),
+            Message("NTC", "Rs 50 has been debited from your balance for Unlimited Pack", 0),
+        )
+        airtime.forEach { assertEquals(it.sender, Reading.Ignored, read(it, emptyList())) }
+    }
+
+    @Test
+    fun ignoresOffersFromAnySender() {
+        val offers = listOf(
+            Message("Khalti", "Final Reminder: Rs 20 bonus has been added to your Khalti account. Use it on topup.", 0),
+            Message("App_Alert", "Rs 150 samma cashback! Wallets/Banks bata recharge garda instant cashback.", 0),
+        )
+        offers.forEach { assertEquals(it.sender, Reading.Ignored, read(it, emptyList())) }
+    }
+
+    @Test
+    fun simProviderNamesDoNotCatchBanks() {
+        assertTrue(!isSimProvider("Nabil_Alert"))
+        assertTrue(!isSimProvider("NCHL"))
+        assertTrue(isSimProvider("Ncell Offer"))
+    }
+}

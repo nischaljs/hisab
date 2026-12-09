@@ -34,6 +34,9 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         settleWaitingReviews()
     }
 
+    // Re-reads waiting messages with the current rules, so rule changes also clear old cards.
+    fun tidy() = enqueue { settleWaitingReviews() }
+
     fun dismiss(review: Review, ignoreSender: Boolean) = enqueue {
         if (ignoreSender) ledger.ignoreSender(review.sender) else ledger.dropReview(review.id)
     }
@@ -54,11 +57,14 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         }
     }
 
-    private fun settleWaitingReviews() {
-        ledger.reviews().forEach { review ->
-            val reading = read(review.toMessage(), templatesFor(review.sender))
-            if (reading is Reading.Known) {
-                ledger.atomically<Unit> { if (dropReview(review.id)) book(review.toMessage(), reading.transaction) }
+    private fun settleWaitingReviews() = ledger.atomically<Unit> {
+        val templates = mutableMapOf<String, List<Template>>()
+        reviews().forEach { review ->
+            val reading = read(review.toMessage(), templates.getOrPut(review.sender) { templatesFor(review.sender) })
+            when (reading) {
+                is Reading.Known -> if (dropReview(review.id)) book(review.toMessage(), reading.transaction)
+                Reading.Ignored -> dropReview(review.id)
+                is Reading.Guess -> Unit
             }
         }
     }

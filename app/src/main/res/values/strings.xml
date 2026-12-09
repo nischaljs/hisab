@@ -163,6 +163,20 @@
     <string name="accounts_balance_now">Balance now</string>
     <string name="accounts_balance_hint">Hisab adds an adjustment so the balance matches. Your entries are not changed.</string>
 
+    <string name="tour_review_title">Confirm once, Hisab learns</string>
+    <string name="tour_review_body">Check the amount and pick a category, then Save. Hisab reads the next messages in this format by itself.</string>
+    <string name="tour_spent_title">Your month at a glance</string>
+    <string name="tour_spent_body">What you spent this month. Set budgets to see what is left.</string>
+    <string name="tour_add_title">Add by hand</string>
+    <string name="tour_add_body">Cash spending, income, or money moved between accounts.</string>
+    <string name="tour_tabs_title">Everything else</string>
+    <string name="tour_tabs_body">Activity has every entry. Tap one to fix its category. Budgets and backup are here too.</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_done">Got it</string>
+    <string name="tour_skip">Skip</string>
+    <string name="settings_tour">Show the guide again</string>
+    <string name="settings_tour_body">A quick look at how Hisab works</string>
+
     <string name="lock_title">Hisab is locked</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_confirm">Confirm it is you</string>

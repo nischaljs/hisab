@@ -65,18 +65,18 @@ import kotlinx.coroutines.withContext
 private enum class Page { Main, Formats, Accounts }
 
 @Composable
-fun SettingsScreen(contentPadding: PaddingValues) {
+fun SettingsScreen(contentPadding: PaddingValues, onShowTour: () -> Unit) {
     var page by remember { mutableStateOf(Page.Main) }
     BackHandler(enabled = page != Page.Main) { page = Page.Main }
     when (page) {
-        Page.Main -> MainSettings(contentPadding, onOpen = { page = it })
+        Page.Main -> MainSettings(contentPadding, onOpen = { page = it }, onShowTour = onShowTour)
         Page.Formats -> FormatsPage(contentPadding) { page = Page.Main }
         Page.Accounts -> AccountsPage(contentPadding) { page = Page.Main }
     }
 }
 
 @Composable
-private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit) {
+private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit, onShowTour: () -> Unit) {
     val context = LocalContext.current
     val activity = context.findActivity()
     val app = context.hisab
@@ -218,6 +218,8 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit) 
                     SettingRow(R.drawable.ic_home, stringResource(R.string.settings_accounts), stringResource(R.string.settings_accounts_body)) { onOpen(Page.Accounts) }
                     Divider()
                     SettingRow(R.drawable.ic_list, stringResource(R.string.settings_formats), stringResource(R.string.settings_formats_body)) { onOpen(Page.Formats) }
+                    Divider()
+                    SettingRow(R.drawable.ic_check, stringResource(R.string.settings_tour), stringResource(R.string.settings_tour_body), onShowTour)
                     Divider()
                     SettingRow(R.drawable.ic_next, stringResource(R.string.settings_updates), stringResource(R.string.settings_updates_body)) {
                         openLink(context, context.getString(R.string.settings_releases_link))
