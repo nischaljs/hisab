@@ -1,6 +1,6 @@
 # Hisab
 
-Private, offline Android money tracker for Nepal. Kotlin, Jetpack Compose, SQLCipher.
+Private, offline Android money tracker for Nepal. Kotlin and Jetpack Compose; SQLCipher planned for the ledger.
 
 ## Rules
 
