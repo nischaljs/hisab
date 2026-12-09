@@ -18,8 +18,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Only release builds carry the Hisab key; a debuggable APK with it could read an installed app's data.
+    val keystore = providers.environmentVariable("HISAB_KEYSTORE_FILE").orNull
+    val hisabKey = keystore?.let {
+        signingConfigs.create("hisab") {
+            storeFile = file(it)
+            storePassword = providers.environmentVariable("HISAB_KEYSTORE_PASSWORD").get()
+            keyAlias = "hisab"
+            keyPassword = providers.environmentVariable("HISAB_KEYSTORE_PASSWORD").get()
+        }
+    }
+
     buildTypes {
         release {
+            hisabKey?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -45,6 +57,9 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.work.runtime)
+    implementation(libs.biometric)
+    implementation(libs.documentfile)
 
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)

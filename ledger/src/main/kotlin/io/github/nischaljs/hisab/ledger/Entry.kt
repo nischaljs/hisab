@@ -1,5 +1,7 @@
 package io.github.nischaljs.hisab.ledger
 
+enum class AccountKind { Asset, Liability, Income, Expense, Equity }
+
 data class Posting(val accountId: Long, val paisa: Long)
 
 class Entry(val currency: String, postings: List<Posting>) {
