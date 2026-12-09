@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Hisab</string>
+    <string name="home_empty">No entries yet</string>
+    <string name="home_empty_hint">Payments from your bank SMS will appear here.</string>
+</resources>
