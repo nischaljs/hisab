@@ -10,6 +10,7 @@ android {
 
     defaultConfig {
         minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -19,5 +20,12 @@ android {
 }
 
 dependencies {
+    implementation(libs.sqlcipher)
+    implementation(libs.androidx.sqlite)
+    api(libs.coroutines.android)
+
     testImplementation(libs.junit)
+
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }
