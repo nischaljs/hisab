@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs on a booted emulator. Proves the learning loop: one confirmation, then automatic reading.
+set -euo pipefail
+
+APP=io.github.nischaljs.hisab
+RUNNER=$APP.test/androidx.test.runner.AndroidJUnitRunner
+FIRST="Dear Customer, your A/C XXXX1234 has been debited by NPR 450.00 on 09-12-2026 for BHATBHATENI. Avl Bal NPR 10,250.50. Ref 88213"
+SECOND="Dear Customer, your A/C XXXX1234 has been debited by NPR 1,200.00 on 10-12-2026 for SALEWA SHOP. Avl Bal NPR 9,050.50. Ref 88355"
+
+run_test() {
+    local output
+    output=$(adb shell am instrument -w -e class "$APP.$1" "$RUNNER")
+    echo "$output"
+    grep -q "OK (" <<<"$output"
+}
+
+./gradlew :ledger:connectedDebugAndroidTest
+
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell pm grant "$APP" android.permission.RECEIVE_SMS
+adb shell pm grant "$APP" android.permission.READ_SMS
+
+run_test LaunchTest
+
+adb emu sms send 9800000001 "$FIRST"
+run_test "LearningFlowTest#confirmsFirstMessage"
+
+adb emu sms send 9800000001 "$SECOND"
+run_test "LearningFlowTest#readsSecondMessageAutomatically"

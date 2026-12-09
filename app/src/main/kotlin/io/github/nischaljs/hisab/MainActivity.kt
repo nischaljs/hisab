@@ -1,19 +1,143 @@
 package io.github.nischaljs.hisab
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import io.github.nischaljs.hisab.lock.LockScreen
+import io.github.nischaljs.hisab.lock.canLock
+import io.github.nischaljs.hisab.lock.unlock
 import io.github.nischaljs.hisab.ui.HisabTheme
-import io.github.nischaljs.hisab.ui.HomeScreen
+import io.github.nischaljs.hisab.ui.activity.ActivityScreen
+import io.github.nischaljs.hisab.ui.budgets.BudgetsScreen
+import io.github.nischaljs.hisab.ui.entry.AddEntrySheet
+import io.github.nischaljs.hisab.ui.entry.EntrySheet
+import io.github.nischaljs.hisab.ui.home.HomeScreen
+import io.github.nischaljs.hisab.ui.onboarding.OnboardingScreen
+import io.github.nischaljs.hisab.ui.settings.SettingsScreen
 
-class MainActivity : ComponentActivity() {
+private const val RELOCK_AFTER_MS = 60_000L
+private const val LOCKED = "locked"
+
+private enum class Tab(val label: Int, @DrawableRes val icon: Int) {
+    Home(R.string.tab_home, R.drawable.ic_home),
+    Activity(R.string.tab_activity, R.drawable.ic_list),
+    Budgets(R.string.tab_budgets, R.drawable.ic_budget),
+    Settings(R.string.tab_settings, R.drawable.ic_settings),
+}
+
+class MainActivity : FragmentActivity() {
+
+    private var locked by mutableStateOf(false)
+    private var leftAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        locked = savedInstanceState?.getBoolean(LOCKED) ?: lockWanted()
         setContent {
-            HisabTheme { HomeScreen() }
+            HisabTheme {
+                var onboarded by rememberSaveable { mutableStateOf(hisab.prefs.onboarded) }
+                when {
+                    locked -> {
+                        LaunchedEffect(Unit) { askToUnlock() }
+                        LockScreen(::askToUnlock)
+                    }
+                    !onboarded -> OnboardingScreen {
+                        hisab.prefs.onboarded = true
+                        onboarded = true
+                    }
+                    else -> AppShell()
+                }
+            }
         }
     }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(LOCKED, locked)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        leftAt = SystemClock.elapsedRealtime()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > RELOCK_AFTER_MS && lockWanted()) locked = true
+    }
+
+    private fun lockWanted() = hisab.prefs.lockEnabled && canLock()
+
+    private fun askToUnlock() = unlock(getString(R.string.lock_title)) { locked = false }
+}
+
+@Composable
+private fun AppShell() {
+    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    var openEntry by rememberSaveable { mutableStateOf<Long?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                Tab.entries.forEach { item ->
+                    NavigationBarItem(
+                        selected = tab == item,
+                        onClick = { tab = item },
+                        icon = { Icon(painterResource(item.icon), null) },
+                        label = { Text(stringResource(item.label)) },
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (tab == Tab.Home || tab == Tab.Activity) {
+                ExtendedFloatingActionButton(
+                    onClick = { adding = true },
+                    icon = { Icon(painterResource(R.drawable.ic_add), null) },
+                    text = { Text(stringResource(R.string.add_title)) },
+                )
+            }
+        },
+    ) { padding ->
+        val direction = LocalLayoutDirection.current
+        val content = PaddingValues(
+            start = padding.calculateStartPadding(direction),
+            end = padding.calculateEndPadding(direction),
+            top = padding.calculateTopPadding(),
+            bottom = padding.calculateBottomPadding() + 88.dp,
+        )
+        when (tab) {
+            Tab.Home -> HomeScreen(content, onOpenEntry = { openEntry = it }, onSeeAll = { tab = Tab.Activity })
+            Tab.Activity -> ActivityScreen(content, onOpenEntry = { openEntry = it })
+            Tab.Budgets -> BudgetsScreen(content)
+            Tab.Settings -> SettingsScreen(content)
+        }
+    }
+
+    openEntry?.let { EntrySheet(it) { openEntry = null } }
+    if (adding) AddEntrySheet { adding = false }
 }

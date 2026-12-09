@@ -1,5 +1,165 @@
 <resources>
     <string name="app_name">Hisab</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_activity">Activity</string>
+    <string name="tab_budgets">Budgets</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_back">Back</string>
+    <string name="month_previous">Previous month</string>
+    <string name="month_next">Next month</string>
+
+    <string name="field_amount">Amount</string>
+    <string name="field_category">Category</string>
+    <string name="field_note">Note</string>
+    <string name="field_paid_to">Paid to</string>
+    <string name="field_received_from">Received from</string>
+
+    <string name="onboard_welcome_title">Your money, on your phone only</string>
+    <string name="onboard_welcome_1">Hisab reads bank and wallet SMS to build your money diary for you.</string>
+    <string name="onboard_welcome_2">Everything is encrypted and stays on this phone. Hisab has no internet access at all.</string>
+    <string name="onboard_welcome_3">No account, no sign-up, no ads.</string>
+    <string name="onboard_start">Get started</string>
+    <string name="onboard_sms_title">Let Hisab read bank SMS</string>
+    <string name="onboard_sms_1">New payments are added the moment the SMS arrives.</string>
+    <string name="onboard_sms_2">Your last 6 months of bank SMS are read once, so you start with history.</string>
+    <string name="onboard_sms_3">OTPs and personal messages are skipped and never stored.</string>
+    <string name="onboard_not_now">Not now</string>
+    <string name="onboard_backup_title">Keep a backup in your own Drive</string>
+    <string name="onboard_backup_1">Pick a folder once, for example in Google Drive. Hisab saves an encrypted copy there every day.</string>
+    <string name="onboard_backup_2">Only you can open it, with your backup code from Settings.</string>
+    <string name="onboard_backup_3">Nothing is ever sent to us. We have no servers.</string>
+    <string name="onboard_skip">Skip for now</string>
+
+    <string name="setup_sms_title">Track payments automatically</string>
+    <string name="setup_sms_body">Allow SMS access and Hisab will add payments from your bank messages by itself.</string>
+    <string name="setup_sms_action">Allow SMS access</string>
+    <string name="scan_title">Reading your past bank SMS…</string>
+    <string name="scan_progress">%1$d of %2$d messages</string>
+
+    <string name="home_spent">Spent this month</string>
+    <string name="home_received">Received</string>
+    <string name="home_budget_left">%1$s left of %2$s planned</string>
+    <string name="home_accounts">Accounts</string>
+    <string name="home_bank_says">Bank says %1$s</string>
+    <string name="home_recent">Recent</string>
+    <string name="home_see_all">See all</string>
     <string name="home_empty">No entries yet</string>
     <string name="home_empty_hint">Payments from your bank SMS will appear here.</string>
+
+    <plurals name="review_title">
+        <item quantity="one">Check %d message</item>
+        <item quantity="other">Check %d messages</item>
+    </plurals>
+    <string name="review_intro">Hisab has not seen these formats before. Confirm once and it reads the next ones by itself.</string>
+    <string name="review_paid">Paid</string>
+    <string name="review_received">Received</string>
+    <string name="review_learns">Saving teaches Hisab this message format.</string>
+    <string name="review_not_payment">Not a payment</string>
+    <string name="review_skip_this">Skip this message</string>
+    <string name="review_ignore_sender">Always ignore %1$s</string>
+    <string name="review_save">Save</string>
+    <string name="review_show_all">Show all %1$d</string>
+
+    <string name="activity_search">Search notes, categories, accounts</string>
+    <string name="activity_totals">Spent %1$s · Received %2$s</string>
+    <string name="activity_empty">Nothing here</string>
+    <string name="activity_empty_hint">No entries match this month or search.</string>
+
+    <string name="entry_transfer">Transfer</string>
+    <string name="entry_category_memory">Hisab will use this category for this payee next time.</string>
+    <string name="entry_delete">Delete</string>
+    <string name="entry_delete_title">Delete this entry?</string>
+    <string name="entry_delete_body">It will be removed from your history and balances. This cannot be undone.</string>
+    <string name="source_sms">From SMS</string>
+    <string name="source_manual">Added by you</string>
+
+    <string name="add_title">Add</string>
+    <string name="add_spent">Spent</string>
+    <string name="add_received">Received</string>
+    <string name="add_moved">Moved</string>
+    <string name="add_from">From</string>
+    <string name="add_into">Into</string>
+    <string name="add_to">To</string>
+
+    <string name="budget_spent_of">%1$s spent</string>
+    <string name="budget_planned">Planned for the month: %1$s</string>
+    <string name="budget_none_yet">Tap a category below to set a monthly limit.</string>
+    <string name="budget_by_category">By category</string>
+    <string name="budget_left">%1$s left of %2$s</string>
+    <string name="budget_over">%1$s over %2$s</string>
+    <string name="budget_set">Set a monthly limit</string>
+    <string name="budget_dialog_title">Budget for %1$s</string>
+    <string name="budget_monthly">Monthly limit</string>
+    <string name="budget_remove">Remove</string>
+
+    <string name="settings_tracking">Tracking</string>
+    <string name="settings_sms">Bank SMS</string>
+    <string name="settings_sms_off">Off. Tap to allow SMS access.</string>
+    <string name="settings_on">On</string>
+    <string name="settings_rescan">Read past SMS again</string>
+    <string name="settings_rescan_body">Looks at the last 6 months. Duplicates are skipped.</string>
+    <string name="settings_rescan_started">Reading past SMS…</string>
+    <string name="settings_wallets">Wallet notifications</string>
+    <string name="settings_wallets_off">Off. Tap to let Hisab read eSewa and Khalti notifications.</string>
+    <string name="settings_security">Security</string>
+    <string name="settings_lock">App lock</string>
+    <string name="settings_lock_body">Ask for fingerprint or screen lock when opening Hisab.</string>
+    <string name="settings_lock_unavailable">Set a screen lock on this phone first.</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_data">Your data</string>
+    <string name="settings_accounts">Accounts</string>
+    <string name="settings_accounts_body">Rename accounts and correct balances</string>
+    <string name="settings_formats">Learned formats</string>
+    <string name="settings_formats_body">Message formats Hisab reads by itself</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_body">Hisab has no internet permission. Your data is encrypted on this phone, and backups go only to the folder you choose. We never see your money.</string>
+    <string name="settings_version">Hisab %1$s</string>
+
+    <string name="backup_off">Backup is off.</string>
+    <string name="backup_folder_set">Folder chosen. First backup is pending.</string>
+    <string name="backup_last">Last backup: %1$s</string>
+    <string name="backup_choose">Choose backup folder</string>
+    <string name="backup_change">Change backup folder</string>
+    <string name="backup_choose_body">Google Drive or any folder. Saved daily.</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_now_body">Save a fresh copy right away</string>
+    <string name="backup_code">Backup code</string>
+    <string name="backup_code_body">Needed to restore on a new phone</string>
+    <string name="backup_code_warning">Write this code down and keep it safe. Without it, nobody can open your backup, not even us.</string>
+    <string name="backup_code_copied">Code copied</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_failed">Backup failed. Check the folder and try again.</string>
+    <string name="backup_restore">Restore from backup</string>
+    <string name="backup_restore_body">Replace data on this phone with a backup file</string>
+    <string name="restore_warning">This replaces everything on this phone with the backup. Enter the backup code to continue.</string>
+    <string name="restore_action">Restore</string>
+    <string name="restore_done">Restored. Restarting Hisab…</string>
+    <string name="restore_broken">Restore stopped part way. Restarting Hisab. Try the restore again.</string>
+    <string name="restore_failed">Could not restore. Check the file and the code.</string>
+
+    <string name="formats_intro">Each format was learned from one message you confirmed. Forget a format if Hisab reads it wrong.</string>
+    <string name="formats_empty">Nothing learned yet</string>
+    <string name="formats_empty_hint">Confirm a message on Home and it shows up here.</string>
+    <string name="formats_learned_on">Learned %1$s</string>
+    <string name="formats_forget">Forget</string>
+    <string name="formats_forget_title">Forget this %1$s format?</string>
+    <string name="formats_forget_body">New messages in this format will ask you again. Past entries stay.</string>
+
+    <string name="accounts_intro">Tap an account to rename it or set its real balance.</string>
+    <string name="accounts_edit">Edit account</string>
+    <string name="accounts_name">Name</string>
+    <string name="accounts_balance_now">Balance now</string>
+    <string name="accounts_balance_hint">Hisab adds an adjustment so the balance matches. Your entries are not changed.</string>
+
+    <string name="lock_title">Hisab is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_confirm">Confirm it is you</string>
+
+    <string name="wallet_listener_label">Hisab wallet reader</string>
 </resources>
