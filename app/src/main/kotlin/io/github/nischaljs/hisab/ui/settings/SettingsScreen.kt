@@ -218,6 +218,10 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit) 
                     SettingRow(R.drawable.ic_home, stringResource(R.string.settings_accounts), stringResource(R.string.settings_accounts_body)) { onOpen(Page.Accounts) }
                     Divider()
                     SettingRow(R.drawable.ic_list, stringResource(R.string.settings_formats), stringResource(R.string.settings_formats_body)) { onOpen(Page.Formats) }
+                    Divider()
+                    SettingRow(R.drawable.ic_next, stringResource(R.string.settings_updates), stringResource(R.string.settings_updates_body)) {
+                        openLink(context, context.getString(R.string.settings_releases_link))
+                    }
                 }
             }
 
@@ -229,12 +233,26 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit) 
                     Text(stringResource(R.string.settings_privacy_body), style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Text(
-                stringResource(R.string.settings_version, appVersion(context)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 24.dp),
-            )
+            Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    stringResource(R.string.settings_made_by),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.settings_source_url),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clickable { openLink(context, context.getString(R.string.settings_source_link)) }
+                        .padding(vertical = 6.dp),
+                )
+                Text(
+                    stringResource(R.string.settings_version, appVersion(context)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 
@@ -302,6 +320,10 @@ private fun SettingRow(@DrawableRes icon: Int, title: String, body: String, onCl
 private fun Divider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
 private fun toast(context: Context, message: Int) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+
+private fun openLink(context: Context, url: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+}
 
 private fun appVersion(context: Context): String =
     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()

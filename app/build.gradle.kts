@@ -18,8 +18,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // CI signs with the Hisab key, so every build installs as an update over the last one.
+    val keystore = providers.environmentVariable("HISAB_KEYSTORE_FILE").orNull
+    val hisabKey = keystore?.let {
+        signingConfigs.create("hisab") {
+            storeFile = file(it)
+            storePassword = providers.environmentVariable("HISAB_KEYSTORE_PASSWORD").get()
+            keyAlias = "hisab"
+            keyPassword = providers.environmentVariable("HISAB_KEYSTORE_PASSWORD").get()
+        }
+    }
+
     buildTypes {
+        debug {
+            hisabKey?.let { signingConfig = it }
+        }
         release {
+            hisabKey?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

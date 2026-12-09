@@ -118,6 +118,12 @@
     <string name="settings_formats_body">Message formats Hisab reads by itself</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_privacy_body">Hisab has no internet permission. Your data is encrypted on this phone, and backups go only to the folder you choose. We never see your money.</string>
+    <string name="settings_updates">Check for updates</string>
+    <string name="settings_updates_body">Opens the releases page in your browser</string>
+    <string name="settings_releases_link" translatable="false">https://github.com/nischaljs/hisab/releases</string>
+    <string name="settings_made_by">Made by Nischal Bhattarai</string>
+    <string name="settings_source_url">github.com/nischaljs/hisab</string>
+    <string name="settings_source_link" translatable="false">https://github.com/nischaljs/hisab</string>
     <string name="settings_version">Hisab %1$s</string>
 
     <string name="backup_off">Backup is off.</string>

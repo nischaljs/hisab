@@ -22,13 +22,31 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
-      - run: ./gradlew :parser:test :ledger:testDebugUnitTest :app:assembleDebug
+      - name: Unpack signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HISAB_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hisab.jks"
+            echo "HISAB_KEYSTORE_FILE=$RUNNER_TEMP/hisab.jks" >> "$GITHUB_ENV"
+          fi
+      - run: ./gradlew :parser:test :ledger:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+        env:
+          HISAB_KEYSTORE_PASSWORD: ${{ secrets.HISAB_KEYSTORE_PASSWORD }}
       - name: App has no internet permission
         run: |
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
-          "$aapt2" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee permissions.txt
-          if grep -q 'android.permission.INTERNET' permissions.txt; then exit 1; fi
+          for apk in app/build/outputs/apk/*/*.apk; do
+            "$aapt2" dump permissions "$apk" | tee permissions.txt
+            if grep -q 'android.permission.INTERNET' permissions.txt; then exit 1; fi
+          done
+      - name: Release size
+        run: ls -l app/build/outputs/apk/release/ | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: hisab-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hisab-release-apk
+          path: app/build/outputs/apk/release/*.apk

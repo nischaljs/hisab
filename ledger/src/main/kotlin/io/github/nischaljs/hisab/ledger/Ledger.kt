@@ -294,12 +294,14 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
             System.loadLibrary("sqlcipher")
             val target = databaseFile(context)
             val incoming = File(target.parentFile, "ledger-restore.db").also { SQLiteDatabase.deleteDatabase(it) }
-            val key = String(rawKey(keyFile(context)))
-            SQLiteDatabase.openDatabase(source.absolutePath, code, null, SQLiteDatabase.OPEN_READWRITE, null, null).use { backup ->
-                backup.rawExecSQL("ATTACH DATABASE ? AS ledger KEY \"$key\"", incoming.absolutePath)
-                backup.rawExecSQL("SELECT sqlcipher_export('ledger')")
-                backup.rawExecSQL("PRAGMA ledger.user_version = $SCHEMA_VERSION")
-                backup.rawExecSQL("DETACH DATABASE ledger")
+            SQLiteDatabase.openOrCreateDatabase(incoming, rawKey(keyFile(context)), null, null).use { fresh ->
+                fresh.rawExecSQL("ATTACH DATABASE ? AS backup KEY ?", source.absolutePath, code)
+                try {
+                    fresh.rawExecSQL("SELECT sqlcipher_export('main', 'backup')")
+                } finally {
+                    fresh.rawExecSQL("DETACH DATABASE backup")
+                }
+                fresh.version = SCHEMA_VERSION
             }
             listOf("-journal", "-wal", "-shm").forEach { File(target.path + it).delete() }
             check(incoming.renameTo(target)) { "Could not move the restored ledger into place" }
