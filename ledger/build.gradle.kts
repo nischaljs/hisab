@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "io.github.nischaljs.hisab.ledger"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 26
