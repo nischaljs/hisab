@@ -48,7 +48,7 @@ fun ReviewCard(
     spending: List<Account>,
     income: List<Account>,
     onSave: (Transaction, Long) -> Unit,
-    onDismiss: (ignoreSender: Boolean) -> Unit,
+    onDismiss: (notMoneySender: Boolean) -> Unit,
 ) {
     val guess = item.guess
     var direction by remember(item.review.id) { mutableStateOf(guess?.direction ?: Direction.Out) }

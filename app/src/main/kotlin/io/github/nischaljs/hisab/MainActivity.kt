@@ -46,8 +46,8 @@ import io.github.nischaljs.hisab.ui.budgets.BudgetsScreen
 import io.github.nischaljs.hisab.ui.entry.AddEntrySheet
 import io.github.nischaljs.hisab.ui.entry.EntrySheet
 import io.github.nischaljs.hisab.ui.home.HomeScreen
-import io.github.nischaljs.hisab.ui.onboarding.OnboardingScreen
 import io.github.nischaljs.hisab.ui.settings.SettingsScreen
+import io.github.nischaljs.hisab.ui.setup.SetupScreen
 import io.github.nischaljs.hisab.ui.tourTarget
 import kotlinx.coroutines.delay
 
@@ -80,7 +80,7 @@ class MainActivity : FragmentActivity() {
                             LaunchedEffect(Unit) { askToUnlock() }
                             LockScreen(::askToUnlock)
                         }
-                        !onboarded -> OnboardingScreen {
+                        !onboarded -> SetupScreen {
                             hisab.prefs.onboarded = true
                             onboarded = true
                         }

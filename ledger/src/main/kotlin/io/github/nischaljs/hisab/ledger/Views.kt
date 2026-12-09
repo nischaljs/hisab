@@ -23,3 +23,7 @@ data class LearnedFormat(val id: Long, val sender: String, val createdAt: Long)
 data class Review(val id: Long, val sender: String, val body: String, val receivedAt: Long)
 
 data class Period(val from: Long, val until: Long)
+
+data class Source(val sender: String, val isMoney: Boolean, val accountId: Long?)
+
+data class UndecidedSender(val sender: String, val messages: Int, val example: String)

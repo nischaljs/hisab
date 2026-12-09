@@ -25,10 +25,10 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm grant "$APP" android.permission.RECEIVE_SMS
 adb shell pm grant "$APP" android.permission.READ_SMS
 
-run_test LaunchTest
+run_test "SetupTest#opensOnWelcome"
 
 adb emu sms send 9800000001 "$FIRST"
-run_test "LearningFlowTest#confirmsFirstMessage"
+run_test "SetupTest#walksSetupAndTeachesFirstMessage"
 
 adb emu sms send 9800000001 "$SECOND"
 run_test "LearningFlowTest#readsSecondMessageAutomatically"

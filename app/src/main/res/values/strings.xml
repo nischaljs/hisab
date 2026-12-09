@@ -20,21 +20,6 @@
     <string name="field_paid_to">Paid to</string>
     <string name="field_received_from">Received from</string>
 
-    <string name="onboard_welcome_title">Everything stays on this phone</string>
-    <string name="onboard_welcome_1">Hisab reads your bank and wallet messages and keeps your accounts for you.</string>
-    <string name="onboard_welcome_2">Your data is encrypted here. Hisab cannot use the internet at all.</string>
-    <string name="onboard_welcome_3">No account. No sign-up. No ads.</string>
-    <string name="onboard_start">Get started</string>
-    <string name="onboard_sms_title">Let Hisab read bank SMS</string>
-    <string name="onboard_sms_1">New payments are added the moment the SMS arrives.</string>
-    <string name="onboard_sms_2">Your last 6 months of bank SMS are read once, so you start with history.</string>
-    <string name="onboard_sms_3">OTPs and personal messages are skipped and never stored.</string>
-    <string name="onboard_not_now">Not now</string>
-    <string name="onboard_backup_title">Keep a backup in your own Drive</string>
-    <string name="onboard_backup_1">Pick a folder once, for example in Google Drive. Hisab saves an encrypted copy there every day.</string>
-    <string name="onboard_backup_2">Only you can open it, with your backup code from Settings.</string>
-    <string name="onboard_backup_3">Nothing is ever sent to us. We have no servers.</string>
-    <string name="onboard_skip">Skip for now</string>
 
     <string name="setup_sms_title">Track payments automatically</string>
     <string name="setup_sms_body">Allow SMS access and Hisab will add payments from your bank messages by itself.</string>
@@ -176,6 +161,72 @@
     <string name="tour_skip">Skip</string>
     <string name="settings_tour">Show the guide again</string>
     <string name="settings_tour_body">A quick look at how Hisab works</string>
+
+    <string name="source_question">Track payments from %1$s?</string>
+    <plurals name="source_messages">
+        <item quantity="one">Hisab found %1$d message from %2$s that looks like a payment. Say yes if you have an account here.</item>
+        <item quantity="other">Hisab found %1$d messages from %2$s that look like payments. Say yes if you have an account here.</item>
+    </plurals>
+    <string name="source_example">One of them:</string>
+    <string name="source_yes">Yes, track it</string>
+    <string name="source_no">No, skip</string>
+    <string name="source_which_account">%1$s takes money from which of your accounts?</string>
+    <string name="source_which_account_why">So the same payment is not counted twice.</string>
+    <string name="source_own_account">None of these</string>
+    <string name="home_new_source">New sender found</string>
+
+    <string name="setup_next">Next</string>
+    <string name="setup_later">Later</string>
+    <string name="setup_count">%1$d of %2$d</string>
+    <string name="setup_welcome_title">Everything stays on this phone</string>
+    <string name="setup_welcome_body">Hisab keeps your money diary from bank and wallet messages. It has no internet access, so nothing you see here ever leaves this phone.</string>
+    <string name="setup_sms_step_title">Read your bank messages?</string>
+    <string name="setup_sms_step_body">Hisab reads SMS from your bank so you do not have to type each payment. It reads them here on the phone and never sends them anywhere.</string>
+    <string name="setup_sms_skip">I will add payments by hand</string>
+    <string name="setup_reading_title">Reading your messages</string>
+    <string name="setup_reading_body">Looking at the last 6 months. Codes, offers and phone network messages are skipped.</string>
+    <string name="setup_found_title">Here is what Hisab found</string>
+    <string name="setup_found_body">%1$d messages from the last 6 months.</string>
+    <string name="setup_found_payments">Look like payments</string>
+    <string name="setup_found_payments_note">You choose which of these to track.</string>
+    <string name="setup_found_network">Phone network</string>
+    <string name="setup_found_network_note">Ncell, NTC and similar. About airtime, not your money. Skipped.</string>
+    <string name="setup_found_codes">Codes and offers</string>
+    <string name="setup_found_codes_note">OTPs, failed payments, promo codes. Skipped.</string>
+    <string name="setup_found_other">Everything else</string>
+    <string name="setup_found_other_note">Read once, nothing kept.</string>
+    <string name="setup_backup_title">Keep a backup in your Drive?</string>
+    <string name="setup_backup_body">Pick a folder once, for example in Google Drive. Hisab saves an encrypted copy there every day. Only you can open it.</string>
+    <string name="setup_code_title">Write down your backup code</string>
+    <string name="setup_done_title">All set</string>
+    <string name="setup_done_body">Hisab read %1$d payments and learned %2$d message formats. New messages are read as they arrive.</string>
+    <string name="setup_done_empty">New payments will appear as messages arrive. You can also add them by hand with +.</string>
+    <string name="setup_open">Open Hisab</string>
+
+    <string name="teach_check_title">Is this right?</string>
+    <string name="teach_hisab_read">Hisab read it as</string>
+    <string name="teach_paid">Paid %1$s</string>
+    <string name="teach_received">Received %1$s</string>
+    <string name="teach_to">to %1$s</string>
+    <string name="teach_from">from %1$s</string>
+    <string name="teach_from_sender">Message from %1$s</string>
+    <string name="teach_right">Yes, that is right</string>
+    <string name="teach_fix">Fix it</string>
+    <string name="teach_fix_title">What does this message say?</string>
+    <string name="teach_not_payment">Not a payment, skip it</string>
+    <string name="teach_category_title">What was it for?</string>
+    <string name="teach_saving">Learning…</string>
+    <string name="teach_learned_title">Learned</string>
+    <string name="teach_learned_body">%1$d more messages like this were read by themselves.</string>
+    <string name="teach_learned_none">The next message like this will be read by itself.</string>
+    <string name="teach_left">%1$d left to check</string>
+    <string name="teach_later">Do the rest later</string>
+
+    <string name="settings_sources">Money sources</string>
+    <string name="settings_sources_body">Which senders Hisab tracks</string>
+    <string name="sources_intro">Hisab reads payments only from senders that are on.</string>
+    <string name="sources_empty">No senders yet</string>
+    <string name="sources_empty_hint">Senders appear here after Hisab reads your messages.</string>
 
     <string name="lock_title">Hisab is locked</string>
     <string name="lock_unlock">Unlock</string>

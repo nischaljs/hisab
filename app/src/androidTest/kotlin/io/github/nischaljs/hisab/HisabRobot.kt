@@ -6,6 +6,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 
@@ -25,9 +26,11 @@ class HisabRobot {
 
     fun waitFor(text: String): UiObject2 {
         val found = device.wait(Until.findObject(By.textContains(text)), WAIT_MS)
-        assertNotNull("Expected to see \"$text\"", found)
+        assertNotNull("Expected to see \"$text\". On screen: ${onScreen()}", found)
         return found
     }
+
+    private fun onScreen(): String = device.findObjects(By.text(Pattern.compile(".+"))).joinToString(" | ") { it.text }
 
     fun waitUntilGone(text: String) {
         assertTrue("Expected \"$text\" to go away", device.wait(Until.gone(By.textContains(text)), WAIT_MS))

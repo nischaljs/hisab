@@ -15,6 +15,10 @@ class Prefs(context: Context) {
         get() = store.getBoolean("lock", false)
         set(value) = store.edit { putBoolean("lock", value) }
 
+    var setupStep: String?
+        get() = store.getString("setup_step", null)
+        set(value) = store.edit(commit = true) { putString("setup_step", value) }
+
     var tourSeen: Boolean
         get() = store.getBoolean("tour_seen", false)
         set(value) = store.edit(commit = true) { putBoolean("tour_seen", value) }

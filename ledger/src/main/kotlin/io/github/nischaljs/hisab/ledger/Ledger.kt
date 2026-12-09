@@ -54,12 +54,26 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
 
     fun forgetFormat(id: Long) = write { db.delete("templates", "id = ?", arrayOf(id.toString())) }
 
-    fun ignoreSender(sender: String) = write {
-        db.insertWithOnConflict("ignored_senders", null, values("sender" to sender), SQLiteDatabase.CONFLICT_IGNORE)
-        db.delete("reviews", "sender = ?", arrayOf(sender))
+    fun decideSource(sender: String, isMoney: Boolean, accountId: Long? = null) = write {
+        db.insertWithOnConflict(
+            "sources", null,
+            values("sender" to sender, "is_money" to if (isMoney) 1 else 0, "account_id" to accountId),
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+        if (!isMoney) db.delete("reviews", "sender = ?", arrayOf(sender))
     }
 
-    fun isIgnored(sender: String): Boolean = count("SELECT COUNT(*) FROM ignored_senders WHERE sender = ?", sender) > 0
+    fun source(sender: String): Source? =
+        query("SELECT sender, is_money, account_id FROM sources WHERE sender = ?", sender) { source() }.firstOrNull()
+
+    fun sources(): List<Source> = query("SELECT sender, is_money, account_id FROM sources ORDER BY sender") { source() }
+
+    fun undecidedSenders(): List<UndecidedSender> =
+        query(
+            """SELECT r.sender, COUNT(*), (SELECT x.body FROM reviews x WHERE x.sender = r.sender ORDER BY x.received_at DESC LIMIT 1)
+               FROM reviews r LEFT JOIN sources s ON s.sender = r.sender
+               WHERE s.sender IS NULL GROUP BY r.sender ORDER BY COUNT(*) DESC""",
+        ) { UndecidedSender(getString(0), getInt(1), getString(2)) }
 
     fun setting(name: String): String? = query("SELECT value FROM settings WHERE name = ?", name) { getString(0) }.firstOrNull()
 
@@ -71,10 +85,21 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
         db.insert("reviews", null, values("sender" to sender, "body" to body, "received_at" to receivedAt))
     }
 
+    fun reviewCountFrom(sender: String): Int =
+        query("SELECT COUNT(*) FROM reviews WHERE sender = ?", sender) { getInt(0) }.first()
+
     fun reviews(): List<Review> =
         query("SELECT id, sender, body, received_at FROM reviews ORDER BY received_at DESC") {
             Review(getLong(0), getString(1), getString(2), getLong(3))
         }
+
+    fun reviewsFromMoneySources(): List<Review> =
+        query(
+            """SELECT r.id, r.sender, r.body, r.received_at FROM reviews r JOIN sources s ON s.sender = r.sender
+               WHERE s.is_money = 1 ORDER BY r.received_at DESC""",
+        ) { Review(getLong(0), getString(1), getString(2), getLong(3)) }
+
+    fun entryCount(): Long = count("SELECT COUNT(*) FROM entries WHERE source = 'sms'")
 
     fun dropReview(id: Long): Boolean = write { db.delete("reviews", "id = ?", arrayOf(id.toString())) > 0 }
 
@@ -88,6 +113,17 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
             accountByKey(key)!!
         }
     }
+
+    fun accountById(id: Long): Account? =
+        query("SELECT id, kind, name, source_key FROM accounts WHERE id = ?", id) { account(0) }.firstOrNull()
+
+    // The sender's account with the most entries, for linking a payment network to it.
+    fun busiestAccountOf(sender: String): Account? =
+        query(
+            """SELECT a.id, a.kind, a.name, a.source_key FROM accounts a LEFT JOIN postings p ON p.account_id = a.id
+               WHERE a.source_key LIKE ? ESCAPE '\' GROUP BY a.id ORDER BY COUNT(p.entry_id) DESC LIMIT 1""",
+            "sms:" + sender.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + ":%",
+        ) { account(0) }.firstOrNull()
 
     fun accountByKey(key: String): Account? =
         query("SELECT id, kind, name, source_key FROM accounts WHERE source_key = ?", key) { account(0) }.firstOrNull()
@@ -138,19 +174,19 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
     }
 
     fun checkpoint(accountId: Long, at: Long, paisa: Long) = write {
-        db.insert("checkpoints", null, values("account_id" to accountId, "at" to at, "paisa" to paisa))
+        db.insert("checkpoints", null, values("account_id" to accountId, "at" to at, "paisa" to paisa, "manual" to 0))
         reanchor(accountId)
     }
 
     fun setBalance(accountId: Long, paisa: Long, at: Long = System.currentTimeMillis()) = write {
-        val gap = paisa - balanceAt(accountId, Long.MAX_VALUE)
-        if (gap != 0L) insertEntry(at, adjustment(accountId, gap), "Balance correction", ADJUSTMENT)
+        db.insert("checkpoints", null, values("account_id" to accountId, "at" to at, "paisa" to paisa, "manual" to 1))
+        reanchor(accountId)
     }
 
     fun balances(): List<Balance> =
         query(
             """SELECT a.id, a.kind, a.name, a.source_key, COALESCE(SUM(p.paisa), 0),
-                   (SELECT k.paisa FROM checkpoints k WHERE k.account_id = a.id ORDER BY k.at DESC LIMIT 1)
+                   (SELECT k.paisa FROM checkpoints k WHERE k.account_id = a.id AND k.manual = 0 ORDER BY k.at DESC LIMIT 1)
                FROM accounts a LEFT JOIN postings p ON p.account_id = a.id
                WHERE a.kind IN ('Asset', 'Liability')
                GROUP BY a.id ORDER BY a.id""",
@@ -210,17 +246,26 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
 
     fun close() = db.close()
 
-    // The opening balance is whatever makes the oldest bank-reported balance true, so it is redone after every change.
+    // Rebuilt after every change: the oldest checkpoint sets the opening, each later typed balance adds a correction.
     private fun reanchor(accountId: Long) {
-        val oldest = query("SELECT at, paisa FROM checkpoints WHERE account_id = ? ORDER BY at LIMIT 1", accountId) { getLong(0) to getLong(1) }
-            .firstOrNull() ?: return
+        val anchors = query("SELECT at, paisa, manual FROM checkpoints WHERE account_id = ? ORDER BY at", accountId) {
+            Triple(getLong(0), getLong(1), getInt(2) == 1)
+        }
+        if (anchors.isEmpty()) return
         db.execSQL(
-            "DELETE FROM entries WHERE source = ? AND id IN (SELECT entry_id FROM postings WHERE account_id = ?)",
-            arrayOf<Any>(OPENING_SOURCE, accountId),
+            "DELETE FROM entries WHERE source IN (?, ?) AND id IN (SELECT entry_id FROM postings WHERE account_id = ?)",
+            arrayOf<Any>(OPENING_SOURCE, ADJUSTMENT, accountId),
         )
-        val gap = oldest.second - balanceAt(accountId, oldest.first)
-        if (gap != 0L) insertEntry(0, adjustment(accountId, gap), "Opening balance", OPENING_SOURCE)
+        val (oldestAt, oldestPaisa) = anchors.first()
+        val opening = oldestPaisa - balanceAt(accountId, oldestAt)
+        if (opening != 0L) insertEntry(0, adjustment(accountId, opening), "Opening balance", OPENING_SOURCE)
+        anchors.drop(1).filter { it.third }.forEach { (at, paisa) ->
+            val gap = paisa - balanceAt(accountId, at)
+            if (gap != 0L) insertEntry(at, adjustment(accountId, gap), "Balance correction", ADJUSTMENT)
+        }
     }
+
+    private fun Cursor.source() = Source(getString(0), getInt(1) == 1, if (isNull(2)) null else getLong(2))
 
     private fun adjustment(accountId: Long, gap: Long): Entry {
         val opening = account(AccountKind.Equity, "Opening balance", OPENING)
@@ -286,7 +331,7 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
         fun canRestore(source: File, code: String): Boolean = runCatching {
             System.loadLibrary("sqlcipher")
             SQLiteDatabase.openDatabase(source.absolutePath, code, null, SQLiteDatabase.OPEN_READONLY, null, null).use {
-                it.version == SCHEMA_VERSION
+                it.version in 1..SCHEMA_VERSION
             }
         }.getOrDefault(false)
 
@@ -296,12 +341,13 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
             val incoming = File(target.parentFile, "ledger-restore.db").also { SQLiteDatabase.deleteDatabase(it) }
             SQLiteDatabase.openOrCreateDatabase(incoming, rawKey(keyFile(context)), null, null).use { fresh ->
                 fresh.rawExecSQL("ATTACH DATABASE ? AS backup KEY ?", source.absolutePath, code)
-                try {
+                val backupVersion = try {
                     fresh.rawExecSQL("SELECT sqlcipher_export('main', 'backup')")
+                    fresh.rawQuery("PRAGMA backup.user_version", arrayOf<String>()).use { it.moveToFirst(); it.getInt(0) }
                 } finally {
                     fresh.rawExecSQL("DETACH DATABASE backup")
                 }
-                fresh.version = SCHEMA_VERSION
+                fresh.version = backupVersion
             }
             listOf("-journal", "-wal", "-shm").forEach { File(target.path + it).delete() }
             check(incoming.renameTo(target)) { "Could not move the restored ledger into place" }
@@ -318,10 +364,15 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
 
         private fun migrate(db: SQLiteDatabase) {
             if (db.version == SCHEMA_VERSION) return
+            check(db.version < SCHEMA_VERSION) { "This ledger was made by a newer Hisab" }
             db.beginTransaction()
             try {
-                SCHEMA.forEach(db::execSQL)
-                SEED_ACCOUNTS.forEach { db.insert("accounts", null, values("kind" to it.kind.name, "name" to it.name, "source_key" to it.key)) }
+                if (db.version == 0) {
+                    V1_SCHEMA.forEach(db::execSQL)
+                    SEED_ACCOUNTS.forEach { db.insert("accounts", null, values("kind" to it.kind.name, "name" to it.name, "source_key" to it.key)) }
+                    db.version = 1
+                }
+                MIGRATIONS.drop(db.version - 1).forEach { step -> step.forEach(db::execSQL) }
                 db.version = SCHEMA_VERSION
                 db.setTransactionSuccessful()
             } finally {

@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import net.zetetic.database.sqlcipher.SQLiteDatabase
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
@@ -54,6 +55,60 @@ class LedgerTest {
         ledger.checkpoint(bank.id, 1_000, 90_000)
 
         assertEquals(40_000L, ledger.balances().first { it.account.id == bank.id }.paisa)
+    }
+
+    @Test
+    fun typedBalanceSurvivesOlderMessagesArrivingLater() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val food = ledger.accountByKey("category:food")!!
+        fun spend(at: Long, paisa: Long) = ledger.record(at, Entry("NPR", listOf(Posting(bank.id, -paisa), Posting(food.id, paisa))), null, "sms")
+
+        spend(5_000, 10_000)
+        ledger.setBalance(bank.id, 100_000, at = 6_000)
+        spend(1_000, 20_000)
+        ledger.checkpoint(bank.id, 1_000, 150_000)
+
+        assertEquals(100_000L, ledger.balances().first { it.account.id == bank.id }.paisa)
+    }
+
+    @Test
+    fun sendersMarkedNotMoneyLoseTheirCards() {
+        ledger.queueReview("Ncell", "spent Rs 5", 1_000)
+        ledger.queueReview("Nabil_Alert", "withdrawn by NPR 2,000.00", 2_000)
+        assertEquals(listOf("Nabil_Alert", "Ncell"), ledger.undecidedSenders().map { it.sender }.sorted())
+
+        ledger.decideSource("Ncell", isMoney = false)
+        ledger.decideSource("Nabil_Alert", isMoney = true)
+
+        assertTrue(ledger.undecidedSenders().isEmpty())
+        assertEquals(listOf("Nabil_Alert"), ledger.reviewsFromMoneySources().map { it.sender })
+        assertEquals(false, ledger.source("Ncell")?.isMoney)
+    }
+
+    @Test
+    fun versionOneLedgerUpgrades() {
+        ledger.close()
+        context.deleteDatabase("ledger.db")
+        val key = DatabaseKey(File(context.noBackupFilesDir, "ledger.key")).load()
+        val raw = ("x'" + key.joinToString("") { "%02X".format(it) } + "'").toByteArray()
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("ledger.db"), raw, null, null).use { old ->
+            V1_SCHEMA.forEach(old::execSQL)
+            old.execSQL("INSERT INTO accounts(kind, name, source_key) VALUES('Asset', 'Cash', 'cash')")
+            old.execSQL("INSERT INTO ignored_senders(sender) VALUES('Ncell')")
+            old.execSQL("INSERT INTO checkpoints(account_id, at, paisa) VALUES(1, 1000, 5000)")
+            old.execSQL("INSERT INTO entries(occurred_at, currency, note, source) VALUES(0, 'NPR', 'Opening balance', 'opening')")
+            old.execSQL("INSERT INTO postings(entry_id, account_id, paisa) VALUES(1, 1, 5000)")
+            old.execSQL("INSERT INTO entries(occurred_at, currency, note, source) VALUES(2000, 'NPR', 'Balance fixed', 'adjustment')")
+            old.execSQL("INSERT INTO postings(entry_id, account_id, paisa) VALUES(2, 1, 700)")
+            old.version = 1
+        }
+
+        ledger = Ledger.open(context)
+        val cash = ledger.accountByKey(CASH)!!
+        ledger.checkpoint(cash.id, 500, 5_000)
+
+        assertEquals(false, ledger.source("Ncell")?.isMoney)
+        assertEquals(5_700L, ledger.balances().first { it.account.id == cash.id }.paisa)
     }
 
     @Test

@@ -1,8 +1,8 @@
 package io.github.nischaljs.hisab.ledger
 
-internal const val SCHEMA_VERSION = 1
+internal const val SCHEMA_VERSION = 2
 
-internal val SCHEMA = listOf(
+internal val V1_SCHEMA = listOf(
     """CREATE TABLE accounts(
         id INTEGER PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -55,6 +55,27 @@ internal val SCHEMA = listOf(
         account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
         monthly_paisa INTEGER NOT NULL
     )""",
+)
+
+// MIGRATIONS[n] upgrades version n + 1 to n + 2.
+internal val MIGRATIONS = listOf(
+    listOf(
+        "ALTER TABLE checkpoints ADD COLUMN manual INTEGER NOT NULL DEFAULT 0",
+        """CREATE TABLE sources(
+            sender TEXT PRIMARY KEY,
+            is_money INTEGER NOT NULL,
+            account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL
+        )""",
+        """INSERT INTO checkpoints(account_id, at, paisa, manual)
+        SELECT p.account_id, e.occurred_at,
+            (SELECT SUM(p2.paisa) FROM postings p2 JOIN entries e2 ON e2.id = p2.entry_id
+             WHERE p2.account_id = p.account_id AND e2.occurred_at <= e.occurred_at), 1
+        FROM entries e JOIN postings p ON p.entry_id = e.id JOIN accounts a ON a.id = p.account_id
+        WHERE e.source = 'adjustment' AND a.kind IN ('Asset', 'Liability')""",
+        "INSERT INTO sources(sender, is_money) SELECT sender, 0 FROM ignored_senders",
+        "INSERT OR IGNORE INTO sources(sender, is_money) SELECT DISTINCT sender, 1 FROM templates",
+        "DROP TABLE ignored_senders",
+    ),
 )
 
 internal data class Seed(val kind: AccountKind, val key: String, val name: String)
