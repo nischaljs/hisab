@@ -10,7 +10,7 @@ import java.io.File
 import java.security.SecureRandom
 
 private const val FILE_NAME = "Hisab backup.hisab"
-private const val NEW_FILE_NAME = "Hisab backup (saving).hisab"
+private const val OLD_FILE_NAME = "Hisab backup (previous).hisab"
 private const val MIME = "application/octet-stream"
 private const val CODE_ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
 private const val FOLDER = "backup_folder"
@@ -33,18 +33,24 @@ class Backup(private val context: Context, private val ledgerProvider: () -> Led
         ledger.putSetting(FOLDER, uri.toString())
     }
 
-    // The old backup is replaced only after the new one is fully written.
+    // The old backup is set aside, not deleted, until the new one is fully written.
     @Synchronized
     fun runNow(): Boolean {
         val tree = folder?.let { DocumentFile.fromTreeUri(context, it) } ?: return false
         val staging = File(context.cacheDir, "staging.hisab")
         return try {
             ledger.exportTo(staging, code())
-            tree.findFile(NEW_FILE_NAME)?.delete()
-            val fresh = tree.createFile(MIME, NEW_FILE_NAME) ?: return false
-            context.contentResolver.openOutputStream(fresh.uri, "w")?.use { out -> staging.inputStream().use { it.copyTo(out) } } ?: return false
-            tree.findFile(FILE_NAME)?.delete()
-            fresh.renameTo(FILE_NAME)
+            tree.findFile(OLD_FILE_NAME)?.let { stale -> if (tree.findFile(FILE_NAME) != null) stale.delete() else stale.renameTo(FILE_NAME) }
+            val old = tree.findFile(FILE_NAME)
+            if (old != null && !old.renameTo(OLD_FILE_NAME)) return writeInPlace(old, staging)
+            val fresh = tree.createFile(MIME, FILE_NAME)
+            val written = fresh != null && copy(staging, fresh)
+            if (!written) {
+                fresh?.delete()
+                old?.renameTo(FILE_NAME)
+                return false
+            }
+            old?.delete()
             ledger.putSetting(LAST_BACKUP, System.currentTimeMillis().toString())
             true
         } catch (e: Exception) {
@@ -54,6 +60,16 @@ class Backup(private val context: Context, private val ledgerProvider: () -> Led
             staging.delete()
         }
     }
+
+    // For storage apps that cannot rename files.
+    private fun writeInPlace(target: DocumentFile, staging: File): Boolean {
+        if (!copy(staging, target)) return false
+        ledger.putSetting(LAST_BACKUP, System.currentTimeMillis().toString())
+        return true
+    }
+
+    private fun copy(source: File, target: DocumentFile): Boolean =
+        context.contentResolver.openOutputStream(target.uri, "wt")?.use { out -> source.inputStream().use { it.copyTo(out) } } != null
 
     @Synchronized
     fun restore(file: Uri, code: String): RestoreResult {
@@ -65,11 +81,10 @@ class Backup(private val context: Context, private val ledgerProvider: () -> Led
             val cleanCode = code.uppercase().filter { it.isLetterOrDigit() }.chunked(4).joinToString("-")
             if (copied == null || !Ledger.canRestore(staging, cleanCode)) return RestoreResult.Rejected
             ledger.close()
-            val restored = runCatching {
-                Ledger.restore(context, staging, cleanCode)
-                forgetOldPhoneFolder()
-            }
-            return if (restored.isSuccess) RestoreResult.Restored else RestoreResult.Broken
+            val restored = runCatching { Ledger.restore(context, staging, cleanCode) }
+            if (restored.isFailure) return RestoreResult.Broken
+            runCatching { forgetOldPhoneFolder() }.onFailure { Log.w("HisabBackup", "Could not clear the old folder setting", it) }
+            return RestoreResult.Restored
         } finally {
             staging.delete()
         }

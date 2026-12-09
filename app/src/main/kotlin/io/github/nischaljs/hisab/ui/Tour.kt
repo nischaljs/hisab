@@ -17,7 +17,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -52,13 +54,14 @@ val LocalTour = staticCompositionLocalOf<TourState?> { null }
 
 fun Modifier.tourTarget(key: String): Modifier = composed {
     val tour = LocalTour.current ?: return@composed this
+    DisposableEffect(key) { onDispose { tour.targets.remove(key) } }
     onGloballyPositioned { tour.targets[key] = it.boundsInRoot() }
 }
 
 // Dims the screen, cuts a hole around one part, and explains it. Tap anywhere for the next tip.
 @Composable
 fun TourOverlay(state: TourState, steps: List<TourStep>, onDone: () -> Unit) {
-    val visible = steps.filter { it.target in state.targets }
+    val visible = remember(state) { steps.filter { it.target in state.targets } }.filter { it.target in state.targets }
     val step = visible.getOrNull(state.step)
     if (step == null) {
         LaunchedEffect(Unit) { onDone() }

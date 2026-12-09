@@ -64,11 +64,11 @@ class MainActivity : FragmentActivity() {
 
     private var locked by mutableStateOf(false)
     private var resumes by mutableIntStateOf(0)
-    private var leftAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        relockIfAway()
         locked = lockWanted() && !hisab.unlocked
         if (savedInstanceState == null) hisab.intake.tidy()
         setContent {
@@ -98,15 +98,19 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) leftAt = SystemClock.elapsedRealtime()
+        if (!isChangingConfigurations) hisab.leftAt = SystemClock.elapsedRealtime()
     }
 
     override fun onStart() {
         super.onStart()
-        if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > RELOCK_AFTER_MS && lockWanted()) {
-            hisab.unlocked = false
-            locked = true
-        }
+        relockIfAway()
+        if (lockWanted() && !hisab.unlocked) locked = true
+    }
+
+    private fun relockIfAway() {
+        val leftAt = hisab.leftAt
+        if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > RELOCK_AFTER_MS) hisab.unlocked = false
+        hisab.leftAt = 0
     }
 
     private fun lockWanted() = hisab.prefs.lockEnabled && canLock()

@@ -168,6 +168,7 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit, 
                         onCheckedChange = { wanted ->
                             activity?.unlock(context.getString(R.string.lock_confirm)) {
                                 app.prefs.lockEnabled = wanted
+                                app.unlocked = true
                                 lockOn = wanted
                             }
                         },

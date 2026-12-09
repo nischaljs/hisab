@@ -10,7 +10,7 @@ private val OUT_WORDS = Regex("""(?i)\b(?:debited|debit|withdrawn|withdrawal|pai
 private val IN_WORDS = Regex("""(?i)\b(?:credited|credit|deposited|deposit|received|refund(?:ed)?)\b""")
 private val NOT_MONEY = Regex(
     """(?i)\b(?:otp|one[- ]time password|verification code|passcode|failed|declined|unsuccessful|""" +
-        """cashback|promo code|bonus|offer|reward|T&C|data usage|service number|recharge garda)\b""",
+        """promo code|T&C|data usage|service number|recharge garda)\b""",
 )
 
 // SIM providers talk about airtime balance, which is not the user's money.

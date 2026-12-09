@@ -18,7 +18,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // CI signs with the Hisab key, so every build installs as an update over the last one.
+    // Only release builds carry the Hisab key; a debuggable APK with it could read an installed app's data.
     val keystore = providers.environmentVariable("HISAB_KEYSTORE_FILE").orNull
     val hisabKey = keystore?.let {
         signingConfigs.create("hisab") {
@@ -30,9 +30,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            hisabKey?.let { signingConfig = it }
-        }
         release {
             hisabKey?.let { signingConfig = it }
             isMinifyEnabled = true

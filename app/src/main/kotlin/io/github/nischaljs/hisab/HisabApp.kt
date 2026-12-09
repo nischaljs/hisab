@@ -13,6 +13,7 @@ class HisabApp : Application() {
     val backup: Backup by lazy { Backup(this) { ledger } }
     val prefs: Prefs by lazy { Prefs(this) }
     @Volatile var unlocked = false
+    @Volatile var leftAt = 0L
     val scan = MutableStateFlow<ScanState>(ScanState.Idle)
 }
 
