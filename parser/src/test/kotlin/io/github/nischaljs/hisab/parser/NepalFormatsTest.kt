@@ -88,4 +88,13 @@ class NepalFormatsTest {
         assertEquals(MessageKind.Payment, sort(Message("NCHL", "Your account has been debited by NPR. 3500 on behalf of 'X'.", 0)))
         assertEquals(MessageKind.Other, sort(Message("Wlink_Alert", "Your ticket has been closed.", 0)))
     }
+
+    @Test
+    fun samePhoneNumberIsOneSender() {
+        assertEquals("9800000001", smsSender("+19800000001"))
+        assertEquals("9800000001", smsSender("+977 980-0000001"))
+        assertEquals("9800000001", smsSender("9800000001"))
+        assertEquals("Nabil_Alert", smsSender(" Nabil_Alert "))
+        assertEquals("1415", smsSender("1415"))
+    }
 }

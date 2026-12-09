@@ -9,6 +9,7 @@ import io.github.nischaljs.hisab.ScanState
 import io.github.nischaljs.hisab.hisab
 import io.github.nischaljs.hisab.ScanSummary
 import io.github.nischaljs.hisab.parser.Message
+import io.github.nischaljs.hisab.parser.smsSender
 import io.github.nischaljs.hisab.parser.MessageKind
 import io.github.nischaljs.hisab.parser.senderName
 import io.github.nischaljs.hisab.parser.sort
@@ -49,7 +50,7 @@ private fun readInbox(context: Context, days: Long = 180): List<Message> {
                 val sender = it.getString(0) ?: continue
                 val body = it.getString(1) ?: continue
                 val sentAt = it.getLong(3)
-                add(Message(sender, body, if (sentAt > 0) sentAt else it.getLong(2)))
+                add(Message(smsSender(sender), body, if (sentAt > 0) sentAt else it.getLong(2)))
             }
         }
     }
