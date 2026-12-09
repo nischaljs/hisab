@@ -5,8 +5,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.UiScrollable
-import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -37,8 +35,11 @@ class HisabRobot {
 
     fun tap(text: String) = waitFor(text).click()
 
-    fun scrollToEnd() {
-        runCatching { UiScrollable(UiSelector().scrollable(true)).scrollToEnd(5) }
-        device.waitForIdle()
+    fun scrollUntilVisible(text: String) {
+        repeat(12) {
+            if (device.hasObject(By.text(text))) return
+            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 5, device.displayWidth / 2, device.displayHeight / 3, 30)
+            device.waitForIdle()
+        }
     }
 }

@@ -14,7 +14,7 @@ class LearningFlowTest {
     fun confirmsFirstMessage() {
         robot.launch()
         robot.waitFor("Check 1 message")
-        robot.scrollToEnd()
+        robot.scrollUntilVisible("Save")
         robot.tap("Save")
         robot.waitUntilGone("Check 1 message")
         robot.waitFor("−Rs 450")
