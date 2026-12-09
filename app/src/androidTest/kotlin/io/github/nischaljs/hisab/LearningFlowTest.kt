@@ -4,21 +4,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// Run by scripts/e2e.sh, which sends each SMS to the emulator before the matching test.
+// Run by scripts/e2e.sh after setup, once the second SMS is sent.
 @RunWith(AndroidJUnit4::class)
 class LearningFlowTest {
 
     private val robot = HisabRobot()
-
-    @Test
-    fun confirmsFirstMessage() {
-        robot.launch()
-        robot.waitFor("Check 1 message")
-        robot.scrollUntilVisible("Save")
-        robot.tap("Save")
-        robot.waitUntilGone("Check 1 message")
-        robot.waitFor("−Rs 450")
-    }
 
     @Test
     fun readsSecondMessageAutomatically() {

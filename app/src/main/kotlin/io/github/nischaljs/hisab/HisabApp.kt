@@ -22,5 +22,13 @@ val Context.hisab: HisabApp get() = applicationContext as HisabApp
 sealed interface ScanState {
     data object Idle : ScanState
     data class Running(val done: Int, val total: Int) : ScanState
-    data object Finished : ScanState
+    data class Finished(val summary: ScanSummary?) : ScanState
 }
+
+data class ScanSummary(
+    val total: Int,
+    val paymentsBySender: Map<String, Int>,
+    val phoneNetwork: Int,
+    val codesAndOffers: Int,
+    val other: Int,
+)

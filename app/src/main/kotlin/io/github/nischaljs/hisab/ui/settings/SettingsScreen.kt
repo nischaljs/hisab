@@ -62,7 +62,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Page { Main, Formats, Accounts }
+private enum class Page { Main, Formats, Accounts, Sources }
 
 @Composable
 fun SettingsScreen(contentPadding: PaddingValues, onShowTour: () -> Unit) {
@@ -72,6 +72,7 @@ fun SettingsScreen(contentPadding: PaddingValues, onShowTour: () -> Unit) {
         Page.Main -> MainSettings(contentPadding, onOpen = { page = it }, onShowTour = onShowTour)
         Page.Formats -> FormatsPage(contentPadding) { page = Page.Main }
         Page.Accounts -> AccountsPage(contentPadding) { page = Page.Main }
+        Page.Sources -> SourcesPage(contentPadding) { page = Page.Main }
     }
 }
 
@@ -216,6 +217,8 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit, 
             SectionTitle(stringResource(R.string.settings_data))
             Panel {
                 Column {
+                    SettingRow(R.drawable.ic_message, stringResource(R.string.settings_sources), stringResource(R.string.settings_sources_body)) { onOpen(Page.Sources) }
+                    Divider()
                     SettingRow(R.drawable.ic_home, stringResource(R.string.settings_accounts), stringResource(R.string.settings_accounts_body)) { onOpen(Page.Accounts) }
                     Divider()
                     SettingRow(R.drawable.ic_list, stringResource(R.string.settings_formats), stringResource(R.string.settings_formats_body)) { onOpen(Page.Formats) }

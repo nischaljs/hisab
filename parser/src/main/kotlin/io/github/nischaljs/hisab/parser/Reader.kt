@@ -1,5 +1,15 @@
 package io.github.nischaljs.hisab.parser
 
+enum class MessageKind { Payment, PhoneNetwork, CodeOrOffer, Other }
+
+// The same rules as read(), told as a reason, so the setup summary matches what Hisab did.
+fun sort(message: Message): MessageKind = when {
+    isSimProvider(message.sender) -> MessageKind.PhoneNetwork
+    isNotMoney(message.text) -> MessageKind.CodeOrOffer
+    guess(message.text) != null -> MessageKind.Payment
+    else -> MessageKind.Other
+}
+
 fun read(message: Message, templates: List<Template>): Reading {
     if (isSimProvider(message.sender)) return Reading.Ignored
     val text = message.text

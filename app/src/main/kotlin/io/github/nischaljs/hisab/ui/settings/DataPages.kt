@@ -3,6 +3,7 @@ package io.github.nischaljs.hisab.ui.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,16 +23,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.nischaljs.hisab.R
+import io.github.nischaljs.hisab.hisab
 import io.github.nischaljs.hisab.ledger.Balance
 import io.github.nischaljs.hisab.ledger.LearnedFormat
+import io.github.nischaljs.hisab.ledger.Source
 import io.github.nischaljs.hisab.parser.parsePaisa
+import io.github.nischaljs.hisab.parser.senderName
 import io.github.nischaljs.hisab.ui.EmptyState
 import io.github.nischaljs.hisab.ui.Panel
+import io.github.nischaljs.hisab.ui.RowDivider
 import io.github.nischaljs.hisab.ui.dateTimeLabel
 import io.github.nischaljs.hisab.ui.plainAmount
 import io.github.nischaljs.hisab.ui.rememberLedger
@@ -146,6 +153,29 @@ private fun AccountDialog(balance: Balance, onDismiss: () -> Unit, onSave: (Stri
         confirmButton = { TextButton(enabled = name.isNotBlank() && paisa != null, onClick = { onSave(name.trim(), paisa) }) { Text(stringResource(R.string.action_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+@Composable
+fun SourcesPage(contentPadding: PaddingValues, onBack: () -> Unit) {
+    val app = LocalContext.current.hisab
+    val sources = rememberLedger(emptyList<Source>()) { sources() }
+    LazyColumn(contentPadding = contentPadding, modifier = Modifier.padding(horizontal = 16.dp)) {
+        item {
+            PageHeader(stringResource(R.string.settings_sources), onBack)
+            Text(stringResource(R.string.sources_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (sources.isEmpty()) item { EmptyState(stringResource(R.string.sources_empty), stringResource(R.string.sources_empty_hint)) }
+        items(sources, key = { it.sender }) { source ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(senderName(source.sender), style = MaterialTheme.typography.bodyLarge)
+                    Text(source.sender, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = source.isMoney, onCheckedChange = { app.intake.decideSource(source.sender, it) })
+            }
+            RowDivider()
+        }
+    }
 }
 
 @Composable

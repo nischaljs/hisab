@@ -1,4 +1,4 @@
-package io.github.nischaljs.hisab.ui.onboarding
+package io.github.nischaljs.hisab.ui.setup
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing

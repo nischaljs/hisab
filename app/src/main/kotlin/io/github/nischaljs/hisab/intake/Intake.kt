@@ -23,22 +23,33 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         }
     }
 
-    fun confirm(review: Review, transaction: Transaction, categoryId: Long) = enqueue {
+    fun confirm(review: Review, transaction: Transaction, categoryId: Long, done: (settled: Int) -> Unit = {}) = enqueue {
         val message = review.toMessage()
+        val waitingBefore = ledger.reviews().size
         ledger.atomically<Unit> {
             if (!dropReview(review.id)) return@atomically
+            if (source(review.sender) == null) decideSource(review.sender, isMoney = true)
             learn(message, transaction)?.let { saveTemplate(review.sender, it.encode(), System.currentTimeMillis()) }
             book(message, transaction, categoryId)
             transaction.counterparty?.let { rememberCategory(it, categoryId) }
         }
         settleWaitingReviews()
+        done((waitingBefore - 1 - ledger.reviews().size).coerceAtLeast(0))
     }
 
     // Re-reads waiting messages with the current rules, so rule changes also clear old cards.
     fun tidy() = enqueue { settleWaitingReviews() }
 
-    fun dismiss(review: Review, ignoreSender: Boolean) = enqueue {
-        if (ignoreSender) ledger.ignoreSender(review.sender) else ledger.dropReview(review.id)
+    fun dismiss(review: Review, notMoneySender: Boolean) = enqueue {
+        if (notMoneySender) ledger.decideSource(review.sender, isMoney = false) else ledger.dropReview(review.id)
+    }
+
+    // A payment network such as connectIPS can book into the bank account it takes money from.
+    fun decideSource(sender: String, isMoney: Boolean, paysFrom: String? = null, done: () -> Unit = {}) = enqueue(done) {
+        ledger.atomically<Unit> {
+            decideSource(sender, isMoney, paysFrom?.let { mainAccountOf(it).id })
+        }
+        settleWaitingReviews()
     }
 
     fun guess(review: Review): Transaction? =
@@ -49,7 +60,7 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         }
 
     private fun handle(message: Message) = ledger.atomically<Unit> {
-        if (isIgnored(message.sender) || !markSeen(message.fingerprint(), message.receivedAt)) return@atomically
+        if (source(message.sender)?.isMoney == false || !markSeen(message.fingerprint(), message.receivedAt)) return@atomically
         when (val reading = read(message, templatesFor(message.sender))) {
             is Reading.Known -> book(message, reading.transaction)
             is Reading.Guess -> queueReview(message.sender, message.body, message.receivedAt)

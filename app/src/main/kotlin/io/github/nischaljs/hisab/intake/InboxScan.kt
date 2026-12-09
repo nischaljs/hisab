@@ -7,7 +7,11 @@ import android.provider.Telephony
 import android.util.Log
 import io.github.nischaljs.hisab.ScanState
 import io.github.nischaljs.hisab.hisab
+import io.github.nischaljs.hisab.ScanSummary
 import io.github.nischaljs.hisab.parser.Message
+import io.github.nischaljs.hisab.parser.MessageKind
+import io.github.nischaljs.hisab.parser.senderName
+import io.github.nischaljs.hisab.parser.sort
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -28,7 +32,7 @@ fun startInboxScan(context: Context) {
             app.scan.value = ScanState.Running(minOf((index + 1) * BATCH, messages.size), messages.size)
         }
         if (messages != null) app.prefs.inboxScanned = true
-        app.scan.value = ScanState.Finished
+        app.scan.value = ScanState.Finished(messages?.let(::summarize))
     }
 }
 
@@ -49,4 +53,15 @@ private fun readInbox(context: Context, days: Long = 180): List<Message> {
             }
         }
     }
+}
+
+private fun summarize(messages: List<Message>): ScanSummary {
+    val kinds = messages.groupBy(::sort)
+    return ScanSummary(
+        total = messages.size,
+        paymentsBySender = kinds[MessageKind.Payment].orEmpty().groupingBy { senderName(it.sender) }.eachCount(),
+        phoneNetwork = kinds[MessageKind.PhoneNetwork].orEmpty().size,
+        codesAndOffers = kinds[MessageKind.CodeOrOffer].orEmpty().size,
+        other = kinds[MessageKind.Other].orEmpty().size,
+    )
 }

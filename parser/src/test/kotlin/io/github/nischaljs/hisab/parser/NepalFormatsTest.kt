@@ -73,4 +73,19 @@ class NepalFormatsTest {
         assertTrue(!isSimProvider("NCHL"))
         assertTrue(isSimProvider("Ncell Offer"))
     }
+
+    @Test
+    fun namesKnownSendersAndKeepsOthersReadable() {
+        assertEquals("Nabil Bank", senderName("Nabil_Alert"))
+        assertEquals(SenderKind.PaymentNetwork, knownSender("NCHL")?.kind)
+        assertEquals("Global IME", senderName("Global_IME"))
+    }
+
+    @Test
+    fun sortsMessagesForTheSetupSummary() {
+        assertEquals(MessageKind.PhoneNetwork, sort(Message("Ncell Data", "You've already spent Rs. 5 from your balance", 0)))
+        assertEquals(MessageKind.CodeOrOffer, sort(Message("eSewa", "48213 is your OTP code for Payment.", 0)))
+        assertEquals(MessageKind.Payment, sort(Message("NCHL", "Your account has been debited by NPR. 3500 on behalf of 'X'.", 0)))
+        assertEquals(MessageKind.Other, sort(Message("Wlink_Alert", "Your ticket has been closed.", 0)))
+    }
 }

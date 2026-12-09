@@ -9,9 +9,11 @@ import io.github.nischaljs.hisab.ledger.Posting
 import io.github.nischaljs.hisab.parser.Direction
 import io.github.nischaljs.hisab.parser.Message
 import io.github.nischaljs.hisab.parser.Transaction
+import io.github.nischaljs.hisab.parser.senderName
 
 internal fun Ledger.book(message: Message, transaction: Transaction, chosenCategory: Long? = null): Long {
-    val account = account(AccountKind.Asset, accountName(message.sender, transaction.accountHint), accountKey(message.sender, transaction.accountHint))
+    val account = source(message.sender)?.accountId?.let(::accountById)
+        ?: account(AccountKind.Asset, accountName(message.sender, transaction.accountHint), accountKey(message.sender, transaction.accountHint))
     val category = chosenCategory
         ?: transaction.counterparty?.let(::categoryFor)
         ?: defaultCategory(transaction.direction)
@@ -29,9 +31,11 @@ internal fun Ledger.book(message: Message, transaction: Transaction, chosenCateg
 internal fun Ledger.defaultCategory(direction: Direction): Long =
     accountByKey(if (direction == Direction.Out) OTHER_SPENDING else OTHER_INCOME)!!.id
 
+internal fun Ledger.mainAccountOf(sender: String) = account(AccountKind.Asset, accountName(sender, null), accountKey(sender, null))
+
 private fun accountKey(sender: String, hint: String?) = "sms:$sender:${hint?.takeLast(4) ?: "main"}"
 
 private fun accountName(sender: String, hint: String?): String {
-    val name = sender.replace('_', ' ').replace('-', ' ').trim()
+    val name = senderName(sender)
     return if (hint == null) name else "$name ·${hint.takeLast(4)}"
 }

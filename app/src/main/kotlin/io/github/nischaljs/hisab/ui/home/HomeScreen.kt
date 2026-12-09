@@ -36,6 +36,9 @@ import io.github.nischaljs.hisab.ledger.Account
 import io.github.nischaljs.hisab.ledger.AccountKind
 import io.github.nischaljs.hisab.ledger.Balance
 import io.github.nischaljs.hisab.ledger.EntryLine
+import io.github.nischaljs.hisab.ledger.UndecidedSender
+import io.github.nischaljs.hisab.parser.SenderKind
+import io.github.nischaljs.hisab.parser.knownSender
 import io.github.nischaljs.hisab.ui.EmptyState
 import io.github.nischaljs.hisab.ui.EntryRow
 import io.github.nischaljs.hisab.ui.LocalResumeCount
@@ -44,6 +47,7 @@ import io.github.nischaljs.hisab.ui.Panel
 import io.github.nischaljs.hisab.ui.RowDivider
 import io.github.nischaljs.hisab.ui.ValueRow
 import io.github.nischaljs.hisab.ui.SectionTitle
+import io.github.nischaljs.hisab.ui.SourceQuestion
 import io.github.nischaljs.hisab.ui.label
 import io.github.nischaljs.hisab.ui.period
 import io.github.nischaljs.hisab.ui.rememberLedger
@@ -57,6 +61,8 @@ private data class HomeData(
     val spent: Long = 0,
     val received: Long = 0,
     val budgetLimit: Long = 0,
+    val newSenders: List<UndecidedSender> = emptyList(),
+    val moneyBanks: List<String> = emptyList(),
     val reviewCount: Int = 0,
     val reviews: List<ReviewItem> = emptyList(),
     val balances: List<Balance> = emptyList(),
@@ -77,6 +83,7 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
     var smsAllowed by remember(resumes) { mutableStateOf(SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) }
     var showAllReviews by remember { mutableStateOf(false) }
     var settled by remember { mutableStateOf(emptySet<Long>()) }
+    var answered by remember { mutableStateOf(emptySet<String>()) }
     val askSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         smsAllowed = result.values.all { it }
     }
@@ -86,11 +93,13 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
 
     val data = rememberLedger(HomeData(), month, showAllReviews) {
         val period = month.period()
-        val waiting = reviews()
+        val waiting = reviewsFromMoneySources()
         HomeData(
             spent = totals(AccountKind.Expense, period).sumOf { it.paisa },
             received = totals(AccountKind.Income, period).sumOf { it.paisa },
             budgetLimit = budgets(period).sumOf { it.limitPaisa },
+            newSenders = undecidedSenders(),
+            moneyBanks = sources().filter { it.isMoney && knownSender(it.sender)?.kind == SenderKind.Bank }.map { it.sender },
             reviewCount = waiting.size,
             reviews = waiting.take(if (showAllReviews) waiting.size else REVIEWS_SHOWN + 2).map { review ->
                 val guess = app.intake.guess(review)
@@ -117,6 +126,18 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
         }
         (scan as? ScanState.Running)?.let { running ->
             item { ScanProgress(running, Modifier.padding(top = 16.dp)) }
+        }
+
+        data.newSenders.firstOrNull { it.sender !in answered }?.let { sender ->
+            item(key = "source-${sender.sender}") {
+                SectionTitle(stringResource(R.string.home_new_source))
+                Panel {
+                    SourceQuestion(sender, data.moneyBanks) { isMoney, paysFrom ->
+                        answered = answered + sender.sender
+                        app.intake.decideSource(sender.sender, isMoney, paysFrom)
+                    }
+                }
+            }
         }
 
         val pending = data.reviews.filter { it.review.id !in settled }
