@@ -1,12 +1,11 @@
 package io.github.nischaljs.hisab.ui.budgets
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,9 +30,8 @@ import io.github.nischaljs.hisab.R
 import io.github.nischaljs.hisab.ledger.Account
 import io.github.nischaljs.hisab.ledger.AccountKind
 import io.github.nischaljs.hisab.parser.parsePaisa
-import io.github.nischaljs.hisab.ui.Avatar
+import io.github.nischaljs.hisab.ui.RowDivider
 import io.github.nischaljs.hisab.ui.MonthSwitcher
-import io.github.nischaljs.hisab.ui.Panel
 import io.github.nischaljs.hisab.ui.SectionTitle
 import io.github.nischaljs.hisab.ui.period
 import io.github.nischaljs.hisab.ui.plainAmount
@@ -64,9 +62,9 @@ fun BudgetsScreen(contentPadding: PaddingValues) {
         item {
             Text(stringResource(R.string.tab_budgets), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
             MonthSwitcher(month) { month = it }
-            Panel {
+            Column(Modifier.padding(top = 8.dp)) {
                 Column {
-                    Text(stringResource(R.string.budget_spent_of, rupees(totalSpent)), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.budget_spent_of, rupees(totalSpent)), style = MaterialTheme.typography.headlineSmall)
                     if (totalLimit > 0) {
                         Meter(totalSpent, totalLimit, Modifier.padding(top = 12.dp))
                         Text(
@@ -100,29 +98,24 @@ fun BudgetsScreen(contentPadding: PaddingValues) {
 
 @Composable
 private fun CategoryRow(line: CategoryLine, onClick: () -> Unit) {
-    Panel(Modifier.padding(bottom = 8.dp), onClick = onClick) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(line.category.name, line.category.id, size = 36)
-                Spacer(Modifier.width(12.dp))
-                Text(line.category.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Text(rupees(line.spent), style = MaterialTheme.typography.bodyLarge)
-            }
-            if (line.limit != null) {
-                Meter(line.spent, line.limit, Modifier.padding(top = 10.dp))
-                val left = line.limit - line.spent
-                Text(
-                    if (left >= 0) stringResource(R.string.budget_left, rupees(left), rupees(line.limit))
-                    else stringResource(R.string.budget_over, rupees(-left), rupees(line.limit)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            } else {
-                Text(stringResource(R.string.budget_set), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
-            }
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(line.category.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(rupees(line.spent), style = MaterialTheme.typography.bodyLarge)
+        }
+        if (line.limit != null) {
+            Meter(line.spent, line.limit, Modifier.padding(top = 10.dp))
+            val left = line.limit - line.spent
+            Text(
+                if (left >= 0) stringResource(R.string.budget_left, rupees(left), rupees(line.limit))
+                else stringResource(R.string.budget_over, rupees(-left), rupees(line.limit)),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (left >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
     }
+    RowDivider()
 }
 
 @Composable
@@ -131,6 +124,9 @@ private fun Meter(spent: Long, limit: Long, modifier: Modifier) {
     LinearProgressIndicator(
         progress = { (spent.toFloat() / limit).coerceIn(0f, 1f) },
         color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        drawStopIndicator = {},
+        gapSize = 0.dp,
         modifier = modifier.fillMaxWidth(),
     )
 }

@@ -16,7 +16,8 @@ class LearningFlowTest {
         robot.waitFor("Check 1 message")
         robot.scrollToEnd()
         robot.tap("Save")
-        robot.waitFor("BHATBHATENI")
+        robot.waitUntilGone("Check 1 message")
+        robot.waitFor("−Rs 450")
     }
 
     @Test

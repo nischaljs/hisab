@@ -9,7 +9,7 @@ class Prefs(context: Context) {
 
     var onboarded: Boolean
         get() = store.getBoolean("onboarded", false)
-        set(value) = store.edit { putBoolean("onboarded", value) }
+        set(value) = store.edit(commit = true) { putBoolean("onboarded", value) }
 
     var lockEnabled: Boolean
         get() = store.getBoolean("lock", false)

@@ -11,10 +11,14 @@ run_test() {
     local output
     output=$(adb shell am instrument -w -e class "$APP.$1" "$RUNNER")
     echo "$output"
-    grep -q "OK (" <<<"$output"
+    grep -q "OK (" <<<"$output" || { adb logcat -d | grep -E "AndroidRuntime|Hisab" | tail -40; return 1; }
 }
 
-./gradlew :ledger:connectedDebugAndroidTest
+show_ledger_failures() {
+    find ledger/build/outputs/androidTest-results -name '*.xml' -exec grep -h -A12 '<failure' {} + || true
+}
+
+./gradlew :ledger:connectedDebugAndroidTest || { show_ledger_failures; exit 1; }
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

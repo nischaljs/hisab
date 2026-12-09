@@ -15,5 +15,6 @@ class LaunchTest {
         robot.tap("Get started")
         robot.tap("Skip for now")
         robot.waitFor("No entries yet")
+        robot.waitFor("Cash")
     }
 }

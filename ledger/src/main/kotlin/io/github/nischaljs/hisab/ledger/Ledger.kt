@@ -6,6 +6,7 @@ import android.database.Cursor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import java.io.File
 
@@ -21,7 +22,9 @@ private const val ENTRY_JOINS = """
     LEFT JOIN postings c ON c.entry_id = e.id
         AND c.account_id IN (SELECT id FROM accounts WHERE kind IN ('Income', 'Expense'))
     LEFT JOIN accounts ca ON ca.id = c.account_id"""
-private const val ENTRY_FILTER = "e.source != 'opening' AND (c.account_id IS NOT NULL OR m.paisa < 0)"
+private const val OPENING_SOURCE = "opening"
+private const val ADJUSTMENT = "adjustment"
+private const val ENTRY_FILTER = "e.source NOT IN ('opening', 'adjustment') AND (c.account_id IS NOT NULL OR m.paisa < 0)"
 
 class Ledger private constructor(private val db: SQLiteDatabase) {
 
@@ -73,7 +76,11 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
             Review(getLong(0), getString(1), getString(2), getLong(3))
         }
 
-    fun dropReview(id: Long) = write { db.delete("reviews", "id = ?", arrayOf(id.toString())) }
+    fun dropReview(id: Long): Boolean = write { db.delete("reviews", "id = ?", arrayOf(id.toString())) > 0 }
+
+    fun <T> atomically(block: Ledger.() -> T): T = write { block() }
+
+    fun removeSetting(name: String) = write { db.delete("settings", "name = ?", arrayOf(name)) }
 
     fun account(kind: AccountKind, name: String, key: String): Account = write {
         accountByKey(key) ?: run {
@@ -96,12 +103,16 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
     }
 
     fun record(occurredAt: Long, entry: Entry, note: String?, source: String): Long = write {
-        val id = db.insert("entries", null, values("occurred_at" to occurredAt, "currency" to entry.currency, "note" to note, "source" to source))
-        entry.postings.forEach { db.insert("postings", null, values("entry_id" to id, "account_id" to it.accountId, "paisa" to it.paisa)) }
+        val id = insertEntry(occurredAt, entry, note, source)
+        entry.postings.forEach { reanchor(it.accountId) }
         id
     }
 
-    fun delete(entryId: Long) = write { db.delete("entries", "id = ?", arrayOf(entryId.toString())) }
+    fun delete(entryId: Long) = write {
+        val touched = query("SELECT account_id FROM postings WHERE entry_id = ?", entryId) { getLong(0) }
+        db.delete("entries", "id = ?", arrayOf(entryId.toString()))
+        touched.forEach(::reanchor)
+    }
 
     fun setNote(entryId: Long, note: String?) = write {
         db.update("entries", values("note" to note?.trim()?.ifEmpty { null }), "id = ?", arrayOf(entryId.toString()))
@@ -127,17 +138,13 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
     }
 
     fun checkpoint(accountId: Long, at: Long, paisa: Long) = write {
-        val isFirst = count("SELECT COUNT(*) FROM checkpoints WHERE account_id = ?", accountId) == 0L
         db.insert("checkpoints", null, values("account_id" to accountId, "at" to at, "paisa" to paisa))
-        if (isFirst) setBalance(accountId, paisa, at)
+        reanchor(accountId)
     }
 
-    fun setBalance(accountId: Long, paisa: Long, at: Long = Long.MAX_VALUE) = write {
-        val gap = paisa - balanceAt(accountId, at)
-        if (gap != 0L) {
-            val opening = account(AccountKind.Equity, "Opening balance", OPENING)
-            record(0, Entry("NPR", listOf(Posting(accountId, gap), Posting(opening.id, -gap))), "Opening balance", "opening")
-        }
+    fun setBalance(accountId: Long, paisa: Long, at: Long = System.currentTimeMillis()) = write {
+        val gap = paisa - balanceAt(accountId, Long.MAX_VALUE)
+        if (gap != 0L) insertEntry(at, adjustment(accountId, gap), "Balance correction", ADJUSTMENT)
     }
 
     fun balances(): List<Balance> =
@@ -203,6 +210,29 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
 
     fun close() = db.close()
 
+    // The opening balance is whatever makes the oldest bank-reported balance true, so it is redone after every change.
+    private fun reanchor(accountId: Long) {
+        val oldest = query("SELECT at, paisa FROM checkpoints WHERE account_id = ? ORDER BY at LIMIT 1", accountId) { getLong(0) to getLong(1) }
+            .firstOrNull() ?: return
+        db.execSQL(
+            "DELETE FROM entries WHERE source = ? AND id IN (SELECT entry_id FROM postings WHERE account_id = ?)",
+            arrayOf<Any>(OPENING_SOURCE, accountId),
+        )
+        val gap = oldest.second - balanceAt(accountId, oldest.first)
+        if (gap != 0L) insertEntry(0, adjustment(accountId, gap), "Opening balance", OPENING_SOURCE)
+    }
+
+    private fun adjustment(accountId: Long, gap: Long): Entry {
+        val opening = account(AccountKind.Equity, "Opening balance", OPENING)
+        return Entry("NPR", listOf(Posting(accountId, gap), Posting(opening.id, -gap)))
+    }
+
+    private fun insertEntry(occurredAt: Long, entry: Entry, note: String?, source: String): Long {
+        val id = db.insert("entries", null, values("occurred_at" to occurredAt, "currency" to entry.currency, "note" to note, "source" to source))
+        entry.postings.forEach { db.insert("postings", null, values("entry_id" to id, "account_id" to it.accountId, "paisa" to it.paisa)) }
+        return id
+    }
+
     private fun balanceAt(accountId: Long, at: Long): Long = count(
         """SELECT COALESCE(SUM(p.paisa), 0) FROM postings p JOIN entries e ON e.id = p.entry_id
            WHERE p.account_id = ? AND e.occurred_at <= ?""",
@@ -228,7 +258,7 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
             return block().also { db.setTransactionSuccessful() }
         } finally {
             db.endTransaction()
-            if (!db.inTransaction()) version.value++
+            if (!db.inTransaction()) version.update { it + 1 }
         }
     }
 

@@ -41,6 +41,22 @@ class LedgerTest {
     }
 
     @Test
+    fun olderEntriesBookedLaterKeepTheBankBalance() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val food = ledger.accountByKey("category:food")!!
+        fun spend(at: Long, paisa: Long) = ledger.record(at, Entry("NPR", listOf(Posting(bank.id, -paisa), Posting(food.id, paisa))), null, "sms")
+
+        spend(3_000, 30_000)
+        ledger.checkpoint(bank.id, 3_000, 40_000)
+        spend(2_000, 20_000)
+        ledger.checkpoint(bank.id, 2_000, 70_000)
+        spend(1_000, 10_000)
+        ledger.checkpoint(bank.id, 1_000, 90_000)
+
+        assertEquals(40_000L, ledger.balances().first { it.account.id == bank.id }.paisa)
+    }
+
+    @Test
     fun duplicatesInsideTenMinutesAreSeen() {
         assertTrue(ledger.markSeen("abc", 1_000_000))
         assertFalse(ledger.markSeen("abc", 1_300_000))

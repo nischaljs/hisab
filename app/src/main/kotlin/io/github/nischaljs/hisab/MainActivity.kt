@@ -8,13 +8,15 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +31,7 @@ import io.github.nischaljs.hisab.lock.LockScreen
 import io.github.nischaljs.hisab.lock.canLock
 import io.github.nischaljs.hisab.lock.unlock
 import io.github.nischaljs.hisab.ui.HisabTheme
+import io.github.nischaljs.hisab.ui.LocalResumeCount
 import io.github.nischaljs.hisab.ui.activity.ActivityScreen
 import io.github.nischaljs.hisab.ui.budgets.BudgetsScreen
 import io.github.nischaljs.hisab.ui.entry.AddEntrySheet
@@ -38,7 +41,6 @@ import io.github.nischaljs.hisab.ui.onboarding.OnboardingScreen
 import io.github.nischaljs.hisab.ui.settings.SettingsScreen
 
 private const val RELOCK_AFTER_MS = 60_000L
-private const val LOCKED = "locked"
 
 private enum class Tab(val label: Int, @DrawableRes val icon: Int) {
     Home(R.string.tab_home, R.drawable.ic_home),
@@ -50,48 +52,57 @@ private enum class Tab(val label: Int, @DrawableRes val icon: Int) {
 class MainActivity : FragmentActivity() {
 
     private var locked by mutableStateOf(false)
+    private var resumes by mutableIntStateOf(0)
     private var leftAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        locked = savedInstanceState?.getBoolean(LOCKED) ?: lockWanted()
+        locked = lockWanted() && !hisab.unlocked
         setContent {
             HisabTheme {
-                var onboarded by rememberSaveable { mutableStateOf(hisab.prefs.onboarded) }
-                when {
-                    locked -> {
-                        LaunchedEffect(Unit) { askToUnlock() }
-                        LockScreen(::askToUnlock)
+                CompositionLocalProvider(LocalResumeCount provides resumes) {
+                    var onboarded by rememberSaveable { mutableStateOf(hisab.prefs.onboarded) }
+                    when {
+                        locked -> {
+                            LaunchedEffect(Unit) { askToUnlock() }
+                            LockScreen(::askToUnlock)
+                        }
+                        !onboarded -> OnboardingScreen {
+                            hisab.prefs.onboarded = true
+                            onboarded = true
+                        }
+                        else -> AppShell()
                     }
-                    !onboarded -> OnboardingScreen {
-                        hisab.prefs.onboarded = true
-                        onboarded = true
-                    }
-                    else -> AppShell()
                 }
             }
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(LOCKED, locked)
+    override fun onResume() {
+        super.onResume()
+        resumes++
     }
 
     override fun onStop() {
         super.onStop()
-        leftAt = SystemClock.elapsedRealtime()
+        if (!isChangingConfigurations) leftAt = SystemClock.elapsedRealtime()
     }
 
     override fun onStart() {
         super.onStart()
-        if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > RELOCK_AFTER_MS && lockWanted()) locked = true
+        if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > RELOCK_AFTER_MS && lockWanted()) {
+            hisab.unlocked = false
+            locked = true
+        }
     }
 
     private fun lockWanted() = hisab.prefs.lockEnabled && canLock()
 
-    private fun askToUnlock() = unlock(getString(R.string.lock_title)) { locked = false }
+    private fun askToUnlock() = unlock(getString(R.string.lock_title)) {
+        hisab.unlocked = true
+        locked = false
+    }
 }
 
 @Composable
@@ -115,11 +126,9 @@ private fun AppShell() {
         },
         floatingActionButton = {
             if (tab == Tab.Home || tab == Tab.Activity) {
-                ExtendedFloatingActionButton(
-                    onClick = { adding = true },
-                    icon = { Icon(painterResource(R.drawable.ic_add), null) },
-                    text = { Text(stringResource(R.string.add_title)) },
-                )
+                FloatingActionButton(onClick = { adding = true }) {
+                    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add_title))
+                }
             }
         },
     ) { padding ->

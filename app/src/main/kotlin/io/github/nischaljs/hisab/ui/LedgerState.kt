@@ -2,6 +2,7 @@ package io.github.nischaljs.hisab.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+val LocalResumeCount = compositionLocalOf { 0 }
 
 @Composable
 fun <T> rememberLedger(initial: T, vararg keys: Any?, load: Ledger.() -> T): T {

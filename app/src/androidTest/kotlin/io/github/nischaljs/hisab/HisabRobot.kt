@@ -9,6 +9,7 @@ import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 
 private const val WAIT_MS = 20_000L
 
@@ -28,6 +29,10 @@ class HisabRobot {
         val found = device.wait(Until.findObject(By.textContains(text)), WAIT_MS)
         assertNotNull("Expected to see \"$text\"", found)
         return found
+    }
+
+    fun waitUntilGone(text: String) {
+        assertTrue("Expected \"$text\" to go away", device.wait(Until.gone(By.textContains(text)), WAIT_MS))
     }
 
     fun tap(text: String) = waitFor(text).click()

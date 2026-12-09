@@ -4,11 +4,9 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,8 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,12 +22,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -41,6 +37,7 @@ import io.github.nischaljs.hisab.R
 import io.github.nischaljs.hisab.backup.BackupWorker
 import io.github.nischaljs.hisab.hisab
 import io.github.nischaljs.hisab.intake.startInboxScan
+import io.github.nischaljs.hisab.ui.BackupCodeDialog
 import io.github.nischaljs.hisab.ui.home.SMS_PERMISSIONS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,6 +51,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
     val app = context.hisab
     val scope = rememberCoroutineScope()
     var step by rememberSaveable { mutableStateOf(Step.Welcome) }
+    var code by remember { mutableStateOf<String?>(null) }
     val smsGranted = { SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED } }
 
     val askSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -63,11 +61,15 @@ fun OnboardingScreen(onFinished: () -> Unit) {
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            withContext(Dispatchers.IO) { app.backup.useFolder(uri) }
+            code = withContext(Dispatchers.IO) {
+                app.backup.useFolder(uri)
+                app.backup.code()
+            }
             BackupWorker.schedule(context)
-            onFinished()
         }
     }
+
+    code?.let { BackupCodeDialog(it, onDone = onFinished) }
 
     when (step) {
         Step.Welcome -> StepPage(
@@ -75,6 +77,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
             title = stringResource(R.string.onboard_welcome_title),
             points = listOf(R.string.onboard_welcome_1, R.string.onboard_welcome_2, R.string.onboard_welcome_3).map { stringResource(it) },
             primary = stringResource(R.string.onboard_start),
+            picture = { StaysOnPhone() },
             onPrimary = {
                 if (smsGranted()) {
                     startInboxScan(context)
@@ -114,28 +117,26 @@ private fun StepPage(
     onPrimary: () -> Unit,
     secondary: String? = null,
     onSecondary: () -> Unit = {},
+    picture: (@Composable () -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp, vertical = 24.dp)) {
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(36.dp))
+        if (picture != null) {
+            picture()
+            Spacer(Modifier.height(32.dp))
+        } else {
+            Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
         }
-        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 24.dp))
-        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
+        Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             points.forEach { point ->
-                Row {
-                    Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(point, style = MaterialTheme.typography.bodyLarge)
-                }
+                Text(point, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Spacer(Modifier.weight(1.4f))
+        Spacer(Modifier.weight(1.2f))
         Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(primary) }
-        if (secondary != null) {
-            TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) { Text(secondary) }
-        } else {
-            Spacer(Modifier.height(52.dp))
+        Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
+            if (secondary != null) TextButton(onClick = onSecondary) { Text(secondary) }
         }
     }
 }

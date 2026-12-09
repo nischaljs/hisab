@@ -4,15 +4,11 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -20,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,9 +38,11 @@ import io.github.nischaljs.hisab.ledger.Balance
 import io.github.nischaljs.hisab.ledger.EntryLine
 import io.github.nischaljs.hisab.ui.EmptyState
 import io.github.nischaljs.hisab.ui.EntryRow
-import io.github.nischaljs.hisab.ui.MoneyText
+import io.github.nischaljs.hisab.ui.LocalResumeCount
 import io.github.nischaljs.hisab.ui.Notice
 import io.github.nischaljs.hisab.ui.Panel
+import io.github.nischaljs.hisab.ui.RowDivider
+import io.github.nischaljs.hisab.ui.ValueRow
 import io.github.nischaljs.hisab.ui.SectionTitle
 import io.github.nischaljs.hisab.ui.label
 import io.github.nischaljs.hisab.ui.period
@@ -72,10 +71,13 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
     val app = context.hisab
     val month = YearMonth.now()
     val scan by app.scan.collectAsState()
-    var smsAllowed by remember { mutableStateOf(SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) }
+    val resumes = LocalResumeCount.current
+    var smsAllowed by remember(resumes) { mutableStateOf(SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) }
     var showAllReviews by remember { mutableStateOf(false) }
     val askSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         smsAllowed = result.values.all { it }
+    }
+    LaunchedEffect(smsAllowed) {
         if (smsAllowed && !app.prefs.inboxScanned) startInboxScan(context)
     }
 
@@ -97,11 +99,7 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
     }
 
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.padding(horizontal = 16.dp)) {
-        item {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
-            Text(month.label(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item { MonthSummary(data, Modifier.padding(top = 16.dp)) }
+        item { MonthSummary(month, data, Modifier.padding(top = 24.dp, bottom = 8.dp)) }
 
         if (!smsAllowed) {
             item {
@@ -141,10 +139,8 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
         if (data.balances.isNotEmpty()) {
             item {
                 SectionTitle(stringResource(R.string.home_accounts))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(data.balances, key = { it.account.id }) { BalanceCard(it) }
-                }
             }
+            items(data.balances, key = { "account-${it.account.id}" }) { BalanceRow(it) }
         }
 
         item {
@@ -160,47 +156,54 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
 }
 
 @Composable
-private fun MonthSummary(data: HomeData, modifier: Modifier) {
-    Panel(modifier) {
-        Column {
-            Text(stringResource(R.string.home_spent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(rupees(data.spent), style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 4.dp))
-            if (data.budgetLimit > 0) {
-                LinearProgressIndicator(
-                    progress = { (data.spent.toFloat() / data.budgetLimit).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                )
-                Text(
-                    stringResource(R.string.home_budget_left, rupees((data.budgetLimit - data.spent).coerceAtLeast(0)), rupees(data.budgetLimit)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            Row(Modifier.padding(top = 12.dp)) {
-                Text(stringResource(R.string.home_received), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(" ")
-                MoneyText(data.received)
-            }
+private fun MonthSummary(month: YearMonth, data: HomeData, modifier: Modifier) {
+    Column(modifier) {
+        Text(
+            stringResource(R.string.home_spent_in, month.label()),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(rupees(data.spent), style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 4.dp))
+        if (data.budgetLimit > 0) {
+            LinearProgressIndicator(
+                progress = { (data.spent.toFloat() / data.budgetLimit).coerceIn(0f, 1f) },
+                color = if (data.spent > data.budgetLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                drawStopIndicator = {},
+                gapSize = 0.dp,
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            )
+            Text(
+                stringResource(R.string.home_budget_left, rupees((data.budgetLimit - data.spent).coerceAtLeast(0)), rupees(data.budgetLimit)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        if (data.received > 0) {
+            Text(
+                stringResource(R.string.home_received_amount, rupees(data.received)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun BalanceCard(balance: Balance) {
-    Panel(Modifier.width(200.dp)) {
-        Column {
-            Text(balance.account.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Text(rupees(balance.paisa), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
-            balance.bankPaisa?.takeIf { it != balance.paisa }?.let {
-                Text(
-                    stringResource(R.string.home_bank_says, rupees(it)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+private fun BalanceRow(balance: Balance) {
+    Column {
+        ValueRow(balance.account.name, rupees(balance.paisa))
+        balance.bankPaisa?.takeIf { it != balance.paisa }?.let {
+            Text(
+                stringResource(R.string.home_bank_says, rupees(it)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
         }
+        RowDivider()
     }
 }
 

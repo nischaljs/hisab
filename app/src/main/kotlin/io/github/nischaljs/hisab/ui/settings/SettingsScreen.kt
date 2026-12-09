@@ -1,8 +1,6 @@
 package io.github.nischaljs.hisab.ui.settings
 
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -43,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -55,6 +52,8 @@ import io.github.nischaljs.hisab.hisab
 import io.github.nischaljs.hisab.intake.startInboxScan
 import io.github.nischaljs.hisab.lock.canLock
 import io.github.nischaljs.hisab.lock.unlock
+import io.github.nischaljs.hisab.ui.LocalResumeCount
+import io.github.nischaljs.hisab.ui.BackupCodeDialog
 import io.github.nischaljs.hisab.ui.Panel
 import io.github.nischaljs.hisab.ui.SectionTitle
 import io.github.nischaljs.hisab.ui.dateTimeLabel
@@ -92,7 +91,8 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit) 
     var code by remember { mutableStateOf<String?>(null) }
     var restoreFile by remember { mutableStateOf<Uri?>(null) }
 
-    LaunchedEffect(refresh) {
+    val resumes = LocalResumeCount.current
+    LaunchedEffect(refresh, resumes) {
         smsAllowed = SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
         walletAllowed = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
         withContext(Dispatchers.IO) {
@@ -108,12 +108,14 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit) 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
+            val firstTime = folder == null
             val saved = withContext(Dispatchers.IO) {
                 app.backup.useFolder(uri)
                 app.backup.runNow()
             }
             BackupWorker.schedule(context)
             toast(context, if (saved) R.string.backup_saved else R.string.backup_failed)
+            if (firstTime) code = withContext(Dispatchers.IO) { app.backup.code() }
             refresh++
         }
     }
@@ -236,26 +238,7 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit) 
         }
     }
 
-    code?.let { shown ->
-        AlertDialog(
-            onDismissRequest = { code = null },
-            title = { Text(stringResource(R.string.backup_code)) },
-            text = {
-                Column {
-                    Text(shown, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace))
-                    Text(stringResource(R.string.backup_code_warning), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Hisab backup code", shown))
-                    toast(context, R.string.backup_code_copied)
-                }) { Text(stringResource(R.string.action_copy)) }
-            },
-            dismissButton = { TextButton(onClick = { code = null }) { Text(stringResource(R.string.action_done)) } },
-        )
-    }
+    code?.let { BackupCodeDialog(it) { code = null } }
 
     restoreFile?.let { file ->
         RestoreDialog(onDismiss = { restoreFile = null }) { entered ->

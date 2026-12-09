@@ -1,12 +1,15 @@
 package io.github.nischaljs.hisab.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -18,6 +21,8 @@ private val LightColors = lightColorScheme(
     primaryContainer = Color(0xFFFBE3E2),
     onPrimaryContainer = Color(0xFF5C0A10),
     secondary = Color(0xFF6B5E57),
+    secondaryContainer = Color(0xFFEFE6E1),
+    onSecondaryContainer = Color(0xFF1E1A17),
     background = Color(0xFFFFFBF7),
     surface = Color(0xFFFFFBF7),
     surfaceContainerLow = Color(0xFFFBF3EE),
@@ -29,11 +34,13 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFFB3AE),
-    onPrimary = Color(0xFF680E16),
-    primaryContainer = Color(0xFF8E1621),
-    onPrimaryContainer = Color(0xFFFFDAD7),
+    primary = Color(0xFFE5535B),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF3A2224),
+    onPrimaryContainer = Color(0xFFF4DCDA),
     secondary = Color(0xFFD7C3B9),
+    secondaryContainer = Color(0xFF2F2926),
+    onSecondaryContainer = Color(0xFFEDE0DA),
     background = Color(0xFF161210),
     surface = Color(0xFF161210),
     surfaceContainerLow = Color(0xFF1E1916),
@@ -48,7 +55,7 @@ private val base = Typography()
 
 private val HisabType = base.copy(
     displaySmall = base.displaySmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 26.sp),
     headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
     titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
     titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -63,5 +70,7 @@ val incomeColor: Color
 
 @Composable
 fun HisabTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors, typography = HisabType, content = content)
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors, typography = HisabType) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = content)
+    }
 }

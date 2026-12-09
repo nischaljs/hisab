@@ -1,7 +1,6 @@
 package io.github.nischaljs.hisab.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,10 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,11 +28,6 @@ import androidx.compose.ui.unit.dp
 import io.github.nischaljs.hisab.R
 import io.github.nischaljs.hisab.ledger.EntryLine
 import java.time.YearMonth
-
-private val avatarColors = listOf(
-    Color(0xFFE76F51), Color(0xFF2A9D8F), Color(0xFFE9A23B), Color(0xFF6D597A),
-    Color(0xFF457B9D), Color(0xFFB5838D), Color(0xFF588157), Color(0xFFBC6C25),
-)
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
@@ -55,20 +47,6 @@ fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content:
 }
 
 @Composable
-fun Avatar(name: String, id: Long, size: Int = 40) {
-    Box(
-        Modifier.size(size.dp).clip(CircleShape).background(avatarColors[(id % avatarColors.size).toInt()].copy(alpha = 0.18f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•",
-            style = MaterialTheme.typography.titleMedium,
-            color = avatarColors[(id % avatarColors.size).toInt()],
-        )
-    }
-}
-
-@Composable
 fun MoneyText(paisa: Long, modifier: Modifier = Modifier, showPlus: Boolean = true) {
     Text(
         rupees(paisa, signed = showPlus),
@@ -83,25 +61,37 @@ fun MoneyText(paisa: Long, modifier: Modifier = Modifier, showPlus: Boolean = tr
 fun EntryRow(line: EntryLine, onClick: () -> Unit) {
     val title = line.note ?: line.category?.name ?: stringResource(R.string.entry_transfer)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(line.category?.name ?: title, line.category?.id ?: 0)
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(line.category?.name?.takeIf { line.note != null }, line.moneyAccount.name, timeLabel(line.occurredAt)).joinToString(" · "),
+                listOfNotNull(line.category?.name?.takeIf { line.note != null }, line.moneyAccount.name).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(12.dp))
         MoneyText(line.paisa)
     }
 }
+
+@Composable
+fun ValueRow(label: String, value: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    Row(
+        modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
 @Composable
 fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit) {

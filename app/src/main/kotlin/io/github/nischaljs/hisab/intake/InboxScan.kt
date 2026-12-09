@@ -1,15 +1,39 @@
 package io.github.nischaljs.hisab.intake
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.provider.Telephony
+import android.util.Log
 import io.github.nischaljs.hisab.ScanState
 import io.github.nischaljs.hisab.hisab
 import io.github.nischaljs.hisab.parser.Message
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-private const val BATCH = 200
+private const val BATCH = 50
+private val scanner = Executors.newSingleThreadExecutor()
 
-fun readInbox(context: Context, days: Long = 180): List<Message> {
+// Batches go through the intake one at a time, so new SMS and taps are never stuck behind the whole scan.
+fun startInboxScan(context: Context) {
+    val app = context.hisab
+    if (app.scan.value is ScanState.Running) return
+    app.scan.value = ScanState.Running(0, 0)
+    scanner.execute {
+        val messages = runCatching { readInbox(context.applicationContext) }
+            .onFailure { Log.w("HisabScan", "Could not read the SMS inbox", it) }
+            .getOrNull()
+        messages?.chunked(BATCH)?.forEachIndexed { index, batch ->
+            app.intake.receive(batch).get()
+            app.scan.value = ScanState.Running(minOf((index + 1) * BATCH, messages.size), messages.size)
+        }
+        if (messages != null) app.prefs.inboxScanned = true
+        app.scan.value = ScanState.Finished
+    }
+}
+
+private fun readInbox(context: Context, days: Long = 180): List<Message> {
+    check(context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) { "READ_SMS is not granted yet" }
     val since = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days)
     val columns = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.DATE_SENT)
     val cursor = context.contentResolver.query(
@@ -25,28 +49,4 @@ fun readInbox(context: Context, days: Long = 180): List<Message> {
             }
         }
     }
-}
-
-fun Intake.scanInbox(context: Context, onProgress: (done: Int, total: Int) -> Unit, onFinished: () -> Unit) = later {
-    val messages = readInbox(context)
-    if (messages.isEmpty()) onProgress(0, 0)
-    messages.chunked(BATCH).forEachIndexed { index, batch ->
-        receive(batch)
-        later { onProgress(minOf((index + 1) * BATCH, messages.size), messages.size) }
-    }
-    later(onFinished)
-}
-
-fun startInboxScan(context: Context) {
-    val app = context.hisab
-    if (app.scan.value is ScanState.Running) return
-    app.scan.value = ScanState.Running(0, 0)
-    app.intake.scanInbox(
-        context.applicationContext,
-        onProgress = { done, total -> app.scan.value = ScanState.Running(done, total) },
-        onFinished = {
-            app.prefs.inboxScanned = true
-            app.scan.value = ScanState.Finished
-        },
-    )
 }
