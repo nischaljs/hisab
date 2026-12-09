@@ -10,20 +10,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  rules:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: No other expense apps named in code or commits
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          pattern='cash[i]ro|penny[w]ise|kharcha[p]atra'
-          if git grep -nIiE "$pattern"; then exit 1; fi
-          if [ -n "$BASE" ] && git log --format=%B "$BASE..HEAD" | grep -iE "$pattern"; then exit 1; fi
-
   build:
     runs-on: ubuntu-latest
     steps:

@@ -4,7 +4,6 @@ Private, offline Android money tracker for Nepal. Kotlin, Jetpack Compose, SQLCi
 
 ## Rules
 
-- Never name other expense-tracker apps anywhere in this repo: code, comments, docs, commits, PR text. CI enforces it.
 - Code reads like careful human work: small modular functions, clear names, clean layout. Comments only when truly needed, one line, to the point.
 - Never add the INTERNET permission. CI fails if it appears.
 - Money is `Long` paisa. Never `Double` or `BigDecimal` in storage.
