@@ -11,7 +11,6 @@ Private, offline Android money tracker for Nepal. Kotlin, Jetpack Compose, SQLCi
 - Balances are computed from postings, never stored.
 - `parser` stays pure Kotlin with no Android dependency.
 - All database access lives inside `ledger`. The app never writes SQL.
-- Do not build locally (the dev laptop is too slow). Push and let GitHub Actions build. Install with `adb install -r`.
 - Work in vertical slices. A slice is done when its emulator end-to-end test passes.
 
 ## Layout
