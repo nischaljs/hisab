@@ -13,7 +13,10 @@ fun sort(message: Message): MessageKind = when {
 fun read(message: Message, templates: List<Template>): Reading {
     if (isSimProvider(message.sender)) return Reading.Ignored
     val text = message.text
-    templates.firstNotNullOfOrNull { it.match(text) }?.let { return Reading.Known(it) }
+    // A learned party slot cannot tell a reference number from the remark, so the cleaned remark wins.
+    templates.firstNotNullOfOrNull { it.match(text) }?.let { known ->
+        return Reading.Known(spotRemark(text)?.let { known.copy(counterparty = it) } ?: known)
+    }
     return guess(text)?.let(Reading::Guess) ?: Reading.Ignored
 }
 

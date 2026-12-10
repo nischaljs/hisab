@@ -15,3 +15,13 @@ private val KNOWN = mapOf(
 fun knownSender(sender: String): KnownSender? = KNOWN[sender.trim().lowercase()]
 
 fun senderName(sender: String): String = knownSender(sender)?.name ?: sender.replace('_', ' ').trim()
+
+// Bank remarks that mean money moved to or from the user's own wallet, not spent or earned.
+private val WALLET_TRANSFERS = listOf(
+    Regex("""(?i)^esewa\s*load\b""") to "eSewa",
+    Regex("""(?i)^esw\s*(?:wd|law)\b""") to "eSewa",
+    Regex("""(?i)^(?:load\s*wallet\s*khalti|khalti\s*load)\b""") to "Khalti",
+)
+
+fun walletOf(payee: String?): String? =
+    payee?.let { name -> WALLET_TRANSFERS.firstOrNull { (pattern, _) -> pattern.containsMatchIn(name) }?.second }

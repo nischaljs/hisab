@@ -23,6 +23,11 @@ class Prefs(context: Context) {
         get() = store.getBoolean("tour_seen", false)
         set(value) = store.edit(commit = true) { putBoolean("tour_seen", value) }
 
+    // Raised when reading rules change, so saved entries are read once more with the new rules.
+    var readingRules: Int
+        get() = store.getInt("reading_rules", 1)
+        set(value) = store.edit { putInt("reading_rules", value) }
+
     var inboxScanned: Boolean
         get() = store.getBoolean("inbox_scanned", false)
         set(value) = store.edit { putBoolean("inbox_scanned", value) }

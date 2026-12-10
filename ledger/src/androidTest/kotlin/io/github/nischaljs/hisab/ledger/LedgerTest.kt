@@ -134,6 +134,67 @@ class LedgerTest {
     }
 
     @Test
+    fun revisingASavedSmsKeepsTheUsersCategory() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val other = ledger.accountByKey(OTHER_SPENDING)!!
+        val food = ledger.accountByKey("category:food")!!
+        val wallet = ledger.account(AccountKind.Asset, "eSewa", "test:esewa")
+        fun spend(at: Long, category: Long) = ledger.record(at, Entry("NPR", listOf(Posting(bank.id, -50_000), Posting(category, 50_000))), null, "sms")
+        val waiting = spend(1_000_000, other.id)
+        val picked = spend(5_000_000, food.id)
+
+        assertEquals(waiting, ledger.smsEntryNear(1_060_000, -50_000))
+        assertNull(ledger.smsEntryNear(1_000_000, -40_000))
+        ledger.reviseSmsEntry(waiting, "eSewa Load", wallet.id)
+        ledger.reviseSmsEntry(picked, "MPAY FPQR", wallet.id)
+
+        assertEquals("eSewa Load", ledger.entry(waiting)?.note)
+        assertNull(ledger.entry(waiting)?.category)
+        assertEquals(food.id, ledger.entry(picked)?.category?.id)
+        assertEquals(50_000L, ledger.balances().first { it.account.id == wallet.id }.paisa)
+    }
+
+    @Test
+    fun aSpendingPickNeverMovesIncome() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val food = ledger.accountByKey("category:food")!!
+        val income = ledger.record(1_000, Entry("NPR", listOf(Posting(bank.id, 300), Posting(ledger.accountByKey(OTHER_INCOME)!!.id, -300))), "FON:IBFT", "sms")
+
+        ledger.categorizeSamePayee("FON:IBFT", food.id)
+
+        assertEquals(OTHER_INCOME, ledger.entry(income)?.category?.key)
+    }
+
+    @Test
+    fun walletOwnMessageJoinsTheBankTransfer() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val wallet = ledger.account(AccountKind.Asset, "eSewa", "test:esewa")
+        val loaded = ledger.record(1_000_000, Entry("NPR", listOf(Posting(wallet.id, 50_000), Posting(ledger.accountByKey(OTHER_INCOME)!!.id, -50_000))), null, "sms")
+
+        assertEquals(loaded, ledger.walletEntryNear(wallet.id, 1_200_000, 50_000))
+        ledger.makeTransferFrom(loaded, bank.id)
+
+        assertNull(ledger.entry(loaded)?.category)
+        assertEquals(-50_000L, ledger.balances().first { it.account.id == bank.id }.paisa)
+        assertEquals(loaded, ledger.transferInto(wallet.id, 1_100_000, 50_000))
+        assertTrue(ledger.totals(AccountKind.Income, Period(0, 2_000_000)).isEmpty())
+    }
+
+    @Test
+    fun pickingACategorySortsThatPayeesWaitingEntries() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val other = ledger.accountByKey(OTHER_SPENDING)!!
+        val food = ledger.accountByKey("category:food")!!
+        val first = ledger.record(1_000, Entry("NPR", listOf(Posting(bank.id, -100), Posting(other.id, 100))), "MPAY FPQR", "sms")
+        val second = ledger.record(2_000, Entry("NPR", listOf(Posting(bank.id, -200), Posting(other.id, 200))), "mpay fpqr", "sms")
+
+        ledger.categorizeSamePayee("MPAY FPQR", food.id)
+
+        assertEquals(food.id, ledger.entry(first)?.category?.id)
+        assertEquals(food.id, ledger.entry(second)?.category?.id)
+    }
+
+    @Test
     fun duplicatesInsideTenMinutesAreSeen() {
         assertTrue(ledger.markSeen("abc", 1_000_000))
         assertFalse(ledger.markSeen("abc", 1_300_000))

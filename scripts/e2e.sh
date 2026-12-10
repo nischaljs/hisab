@@ -7,6 +7,7 @@ RUNNER=$APP.test/androidx.test.runner.AndroidJUnitRunner
 FIRST="Dear Customer, NPR 450.00 has been debited for BHATBHATENI on 09-12-2026. Ref 88213"
 SECOND="Dear Customer, NPR 1,200.00 has been debited for SALEWA SHOP on 10-12-2026. Ref 88355"
 CLEAR="Your A/C XXXX1234 has been debited by NPR 75.00 for tea. Avl Bal NPR 8,975.50"
+WALLET_LOAD="Dear Customer, Your 012##00573 has been withdrawn by NPR 500.00 on 10/12/2026 10:00:00, Remarks: eSewa Load 98123 Download App: https://example.com"
 
 run_test() {
     local output
@@ -36,3 +37,6 @@ run_test "LearningFlowTest#readsSecondMessageAutomatically"
 
 adb emu sms send 9800000001 "$CLEAR"
 run_test "LearningFlowTest#savesClearMessageWithoutAsking"
+
+adb emu sms send 9800000001 "$WALLET_LOAD"
+run_test "LearningFlowTest#walletLoadIsATransferNotSpending"
