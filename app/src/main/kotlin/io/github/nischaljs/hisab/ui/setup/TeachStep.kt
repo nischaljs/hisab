@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,8 @@ import io.github.nischaljs.hisab.ledger.AccountKind
 import io.github.nischaljs.hisab.ledger.Review
 import io.github.nischaljs.hisab.parser.Direction
 import io.github.nischaljs.hisab.parser.Transaction
+import io.github.nischaljs.hisab.parser.formatOf
+import io.github.nischaljs.hisab.intake.toMessage
 import io.github.nischaljs.hisab.parser.parsePaisa
 import io.github.nischaljs.hisab.parser.senderName
 import io.github.nischaljs.hisab.ui.CategoryPicker
@@ -42,7 +45,7 @@ import io.github.nischaljs.hisab.ui.rupees
 private sealed interface Phase {
     data object Check : Phase
     data class Fix(val review: Review, val guess: Transaction?) : Phase
-    data class Category(val review: Review, val transaction: Transaction) : Phase
+    data class Category(val review: Review, val transaction: Transaction, val wholeFormat: Boolean) : Phase
     data object Saving : Phase
     data class Learned(val alsoRead: Int) : Phase
 }
@@ -51,21 +54,26 @@ private data class TeachData(
     val loaded: Boolean = false,
     val review: Review? = null,
     val guess: Transaction? = null,
+    val sameFormat: Int = 0,
     val left: Int = 0,
     val spending: List<Account> = emptyList(),
     val income: List<Account> = emptyList(),
 )
 
-// One message at a time: check Hisab's reading, pick a category, see what it learned.
+// One question per message format, biggest format first: check Hisab's reading, pick a category, see what it learned.
 @Composable
 internal fun TeachStep(onDone: () -> Unit) {
     val context = LocalContext.current
     val app = context.hisab
     var phase by remember { mutableStateOf<Phase>(Phase.Check) }
     val data = rememberLedger(TeachData()) {
-        val waiting = reviewsFromMoneySources()
-        val review = waiting.firstOrNull()
-        TeachData(true, review, review?.let(app.intake::guess), waiting.size, categories(AccountKind.Expense), categories(AccountKind.Income))
+        val formats = reviewsFromMoneySources()
+            .map { it to app.intake.guess(it) }
+            .groupBy { (review, guess) -> guess?.let { formatOf(review.toMessage(), it) } ?: "review:${review.id}" }
+            .values
+        val biggest = formats.maxByOrNull { it.size }
+        val (review, guess) = biggest?.first() ?: (null to null)
+        TeachData(true, review, guess, (biggest?.size ?: 1) - 1, formats.size, categories(AccountKind.Expense), categories(AccountKind.Income))
     }
     val review = data.review
     LaunchedEffect(data.loaded, review, phase) {
@@ -81,26 +89,26 @@ internal fun TeachStep(onDone: () -> Unit) {
         )
         Phase.Saving -> StepPage(title = stringResource(R.string.teach_saving))
         // Fix and Category keep their own message, so a new SMS arriving meanwhile cannot swap it.
-        is Phase.Fix -> FixPage(current.review, current.guess, onDone = { phase = Phase.Category(current.review, it) }, onNotPayment = {
+        is Phase.Fix -> FixPage(current.review, current.guess, onDone = { phase = Phase.Category(current.review, it, wholeFormat = false) }, onNotPayment = {
             app.intake.dismiss(current.review, notMoneySender = false)
             phase = Phase.Check
         })
         is Phase.Category -> CategoryPage(current.transaction, if (current.transaction.direction == Direction.Out) data.spending else data.income) { categoryId ->
             phase = Phase.Saving
-            app.intake.confirm(current.review, current.transaction, categoryId) { alsoRead ->
-                ContextCompat.getMainExecutor(context).execute { phase = Phase.Learned(alsoRead) }
-            }
+            val show = { alsoRead: Int -> ContextCompat.getMainExecutor(context).execute { phase = Phase.Learned(alsoRead) } }
+            if (current.wholeFormat) app.intake.confirmFormat(current.review, current.transaction, categoryId, show)
+            else app.intake.confirm(current.review, current.transaction, categoryId, show)
         }
         Phase.Check -> {
             review ?: return
             val guess = data.guess
-            CheckPage(review, guess, data.left, onRight = { phase = Phase.Category(review, guess!!) }, onFix = { phase = Phase.Fix(review, guess) }, onLater = onDone)
+            CheckPage(review, guess, data.sameFormat, data.left, onRight = { phase = Phase.Category(review, guess!!, wholeFormat = true) }, onFix = { phase = Phase.Fix(review, guess) }, onLater = onDone)
         }
     }
 }
 
 @Composable
-private fun CheckPage(review: Review, guess: Transaction?, left: Int, onRight: () -> Unit, onFix: () -> Unit, onLater: () -> Unit) {
+private fun CheckPage(review: Review, guess: Transaction?, sameFormat: Int, left: Int, onRight: () -> Unit, onFix: () -> Unit, onLater: () -> Unit) {
     if (guess == null) {
         LaunchedEffect(review.id) { onFix() }
         return
@@ -114,6 +122,14 @@ private fun CheckPage(review: Review, guess: Transaction?, left: Int, onRight: (
         top = { LeftLabel(left, onLater) },
     ) {
         Message(review)
+        if (sameFormat > 0) {
+            Text(
+                pluralStringResource(R.plurals.teach_same_format, sameFormat, sameFormat),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
         Text(stringResource(R.string.teach_hisab_read), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 20.dp))
         Text(
             stringResource(if (guess.direction == Direction.Out) R.string.teach_paid else R.string.teach_received, rupees(guess.paisa)),

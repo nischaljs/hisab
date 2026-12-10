@@ -210,6 +210,10 @@
     <string name="teach_to">to %1$s</string>
     <string name="teach_from">from %1$s</string>
     <string name="teach_from_sender">Message from %1$s</string>
+    <plurals name="teach_same_format">
+        <item quantity="one">There is %1$d more message like this. One answer covers both.</item>
+        <item quantity="other">There are %1$d more messages like this. One answer covers all of them, each with its own amount.</item>
+    </plurals>
     <string name="teach_right">Yes, that is right</string>
     <string name="teach_fix">Fix it</string>
     <string name="teach_fix_title">What does this message say?</string>
@@ -217,9 +221,9 @@
     <string name="teach_category_title">What was it for?</string>
     <string name="teach_saving">Learning…</string>
     <string name="teach_learned_title">Learned</string>
-    <string name="teach_learned_body">%1$d more messages like this were read by themselves.</string>
+    <string name="teach_learned_body">%1$d more messages like this were saved too.</string>
     <string name="teach_learned_none">The next message like this will be read by itself.</string>
-    <string name="teach_left">%1$d left to check</string>
+    <string name="teach_left">%1$d formats left to check</string>
     <string name="teach_later">Do the rest later</string>
 
     <string name="settings_sources">Money sources</string>

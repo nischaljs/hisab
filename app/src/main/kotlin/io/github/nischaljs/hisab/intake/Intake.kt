@@ -7,6 +7,8 @@ import io.github.nischaljs.hisab.parser.Message
 import io.github.nischaljs.hisab.parser.Reading
 import io.github.nischaljs.hisab.parser.Template
 import io.github.nischaljs.hisab.parser.Transaction
+import io.github.nischaljs.hisab.parser.formatOf
+import io.github.nischaljs.hisab.parser.isClearGuess
 import io.github.nischaljs.hisab.parser.learn
 import io.github.nischaljs.hisab.parser.read
 import java.util.concurrent.Executors
@@ -42,6 +44,26 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         return (waitingBefore - 1 - ledger.reviewCountFrom(review.sender)).coerceAtLeast(0)
     }
 
+    // "Yes, right" on one message of a format also books the others of that format, each with its own amount.
+    fun confirmFormat(review: Review, transaction: Transaction, categoryId: Long, done: (settled: Int) -> Unit = {}) {
+        var settled = 0
+        enqueue(done = { done(settled) }) {
+            val format = guess(review)?.let { formatOf(review.toMessage(), it) }
+            val others = ledger.reviewsFromMoneySources().filter { it.id != review.id && it.sender == review.sender }
+            settled = confirmNow(review, transaction, categoryId)
+            if (format == null) return@enqueue
+            ledger.atomically<Unit> {
+                others.forEach { other ->
+                    val otherGuess = guess(other) ?: return@forEach
+                    if (formatOf(other.toMessage(), otherGuess) != format || !dropReview(other.id)) return@forEach
+                    val sameParty = otherGuess.counterparty == transaction.counterparty
+                    book(other.toMessage(), otherGuess, categoryId.takeIf { sameParty })
+                    settled++
+                }
+            }
+        }
+    }
+
     // Re-reads waiting messages with the current rules, so rule changes also clear old cards.
     fun tidy() = enqueue { settleWaitingReviews() }
 
@@ -68,19 +90,24 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         if (source(message.sender)?.isMoney == false || !markSeen(message.fingerprint(), message.receivedAt)) return@atomically
         when (val reading = read(message, templatesFor(message.sender))) {
             is Reading.Known -> book(message, reading.transaction)
-            is Reading.Guess -> queueReview(message.sender, message.body, message.receivedAt)
+            is Reading.Guess ->
+                if (source(message.sender)?.isMoney == true && isClearGuess(message, reading.transaction)) book(message, reading.transaction)
+                else queueReview(message.sender, message.body, message.receivedAt)
             Reading.Ignored -> Unit
         }
     }
 
     private fun settleWaitingReviews() = ledger.atomically<Unit> {
         val templates = mutableMapOf<String, List<Template>>()
+        val moneySenders = sources().filter { it.isMoney }.map { it.sender }.toSet()
         reviews().forEach { review ->
-            val reading = read(review.toMessage(), templates.getOrPut(review.sender) { templatesFor(review.sender) })
+            val message = review.toMessage()
+            val reading = read(message, templates.getOrPut(review.sender) { templatesFor(review.sender) })
             when (reading) {
-                is Reading.Known -> if (dropReview(review.id)) book(review.toMessage(), reading.transaction)
+                is Reading.Known -> if (dropReview(review.id)) book(message, reading.transaction)
                 Reading.Ignored -> dropReview(review.id)
-                is Reading.Guess -> Unit
+                is Reading.Guess ->
+                    if (review.sender in moneySenders && isClearGuess(message, reading.transaction) && dropReview(review.id)) book(message, reading.transaction)
             }
         }
     }
