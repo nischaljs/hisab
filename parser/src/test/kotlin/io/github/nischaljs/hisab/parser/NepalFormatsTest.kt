@@ -108,6 +108,7 @@ class NepalFormatsTest {
         assertFalse(clear("NPR 450.00 debited for rent."))
         assertFalse(clear("NPR 450.00 debited from A/C XXXX1234, charge NPR 5.00."))
         assertFalse(clear("NPR 5,000.00 will be debited from A/C XXXX1234 on 15-12 for EMI."))
+        assertTrue(clear("NPR 20,000.00 debited from A/C XXXX1234. Remarks: school fees due"))
     }
 
     @Test
