@@ -49,7 +49,7 @@ fun BudgetsScreen(contentPadding: PaddingValues) {
     val write = rememberLedgerWriter()
     val lines = rememberLedger(emptyList<CategoryLine>(), month) {
         val period = month.period
-        val spent = totals(AccountKind.Expense, period).associate { it.category.id to it.paisa }
+        val spent = totals(AccountKind.Expense, period).associate { it.category.id to it.paisa.coerceAtLeast(0) }
         val limits = budgets(period).associate { it.category.id to it.limitPaisa }
         categories(AccountKind.Expense)
             .map { CategoryLine(it, spent[it.id] ?: 0, limits[it.id]) }

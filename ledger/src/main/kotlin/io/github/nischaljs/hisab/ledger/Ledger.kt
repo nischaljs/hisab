@@ -327,17 +327,20 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
     fun entry(entryId: Long): EntryLine? =
         query("SELECT $ENTRY_COLUMNS $ENTRY_JOINS WHERE $ENTRY_FILTER AND e.id = ?", entryId) { entryLine() }.firstOrNull()
 
-    fun totals(kind: AccountKind, period: Period): List<CategoryTotal> =
-        query(
-            """SELECT a.id, a.kind, a.name, a.source_key, SUM(p.paisa)
+    // Net per category, so refunds lower spending; a category refunded more than it spent comes out negative.
+    fun totals(kind: AccountKind, period: Period): List<CategoryTotal> {
+        val sign = if (kind == AccountKind.Income) -1 else 1
+        return query(
+            """SELECT a.id, a.kind, a.name, a.source_key, ? * SUM(p.paisa) AS net
                FROM postings p JOIN entries e ON e.id = p.entry_id JOIN accounts a ON a.id = p.account_id
                WHERE a.kind = ? AND e.occurred_at >= ? AND e.occurred_at < ?
-               GROUP BY a.id ORDER BY ABS(SUM(p.paisa)) DESC""",
-            kind.name, period.from, period.until,
-        ) { CategoryTotal(account(0), kotlin.math.abs(getLong(4))) }
+               GROUP BY a.id ORDER BY net DESC""",
+            sign, kind.name, period.from, period.until,
+        ) { CategoryTotal(account(0), getLong(4)) }
+    }
 
     fun budgets(period: Period): List<Budget> {
-        val spent = totals(AccountKind.Expense, period).associate { it.category.id to it.paisa }
+        val spent = totals(AccountKind.Expense, period).associate { it.category.id to it.paisa.coerceAtLeast(0) }
         return query(
             """SELECT a.id, a.kind, a.name, a.source_key, b.monthly_paisa
                FROM budgets b JOIN accounts a ON a.id = b.account_id ORDER BY a.id""",

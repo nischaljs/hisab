@@ -44,3 +44,5 @@ run_test "LearningFlowTest#walletLoadIsATransferNotSpending"
 run_test "LearningFlowTest#showsMonthInBikramSambat"
 
 run_test "ExportTest#warnsBeforeExportingToCsv"
+
+run_test "MonthSummaryTest#showsThisMonthFromActivity"

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,7 @@ import io.github.nischaljs.hisab.ui.rememberLedger
 import io.github.nischaljs.hisab.ui.rupees
 
 @Composable
-fun ActivityScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit) {
+fun ActivityScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onOpenSummary: (monthsAgo: Int) -> Unit) {
     var monthsAgo by rememberSaveable { mutableStateOf(0) }
     var search by rememberSaveable { mutableStateOf("") }
     val month = calendarMonth(monthsAgo)
@@ -53,12 +54,15 @@ fun ActivityScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit) {
             Text(stringResource(R.string.tab_activity), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
             MonthSwitcher(month, monthsAgo) { monthsAgo = it }
             SearchField(search) { search = it }
-            Text(
-                stringResource(R.string.activity_totals, rupees(spent), rupees(received)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp),
-            )
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.activity_totals, rupees(spent), rupees(received)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { onOpenSummary(monthsAgo) }) { Text(stringResource(R.string.summary_title)) }
+            }
         }
         if (lines.isEmpty()) {
             item { EmptyState(stringResource(R.string.activity_empty), stringResource(R.string.activity_empty_hint)) }
