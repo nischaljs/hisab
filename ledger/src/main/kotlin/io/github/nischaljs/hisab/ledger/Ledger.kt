@@ -17,14 +17,18 @@ private const val SAME_MONEY_WINDOW_MS = 10 * 60 * 1000L
 private const val ENTRY_COLUMNS = """
     e.id, e.occurred_at, e.note, e.source,
     ma.id, ma.kind, ma.name, ma.source_key, m.paisa,
-    ca.id, ca.kind, ca.name, ca.source_key"""
+    ca.id, ca.kind, ca.name, ca.source_key,
+    ta.id, ta.kind, ta.name, ta.source_key"""
 private const val ENTRY_JOINS = """
     FROM entries e
     JOIN postings m ON m.entry_id = e.id
     JOIN accounts ma ON ma.id = m.account_id AND ma.kind IN ('Asset', 'Liability')
     LEFT JOIN postings c ON c.entry_id = e.id
         AND c.account_id IN (SELECT id FROM accounts WHERE kind IN ('Income', 'Expense'))
-    LEFT JOIN accounts ca ON ca.id = c.account_id"""
+    LEFT JOIN accounts ca ON ca.id = c.account_id
+    LEFT JOIN postings t ON t.entry_id = e.id AND c.account_id IS NULL AND t.paisa > 0
+        AND t.account_id IN (SELECT id FROM accounts WHERE kind IN ('Asset', 'Liability'))
+    LEFT JOIN accounts ta ON ta.id = t.account_id"""
 private const val OPENING_SOURCE = "opening"
 private const val ADJUSTMENT = "adjustment"
 private const val ENTRY_FILTER = "e.source NOT IN ('opening', 'adjustment') AND (c.account_id IS NOT NULL OR m.paisa < 0)"
@@ -316,6 +320,9 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
         ) { entryLine() }
     }
 
+    fun allEntriesOldestFirst(): List<EntryLine> =
+        query("SELECT $ENTRY_COLUMNS $ENTRY_JOINS WHERE $ENTRY_FILTER ORDER BY e.occurred_at, e.id") { entryLine() }
+
     fun entry(entryId: Long): EntryLine? =
         query("SELECT $ENTRY_COLUMNS $ENTRY_JOINS WHERE $ENTRY_FILTER AND e.id = ?", entryId) { entryLine() }.firstOrNull()
 
@@ -407,6 +414,7 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
         moneyAccount = account(4),
         paisa = getLong(8),
         category = if (isNull(9)) null else account(9),
+        transferTo = if (isNull(13)) null else account(13),
     )
 
     private fun <T> write(block: () -> T): T {

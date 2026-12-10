@@ -48,6 +48,7 @@ import androidx.fragment.app.FragmentActivity
 import io.github.nischaljs.hisab.R
 import io.github.nischaljs.hisab.backup.BackupWorker
 import io.github.nischaljs.hisab.backup.RestoreResult
+import io.github.nischaljs.hisab.export.entriesCsv
 import io.github.nischaljs.hisab.hisab
 import io.github.nischaljs.hisab.intake.startInboxScan
 import io.github.nischaljs.hisab.lock.canLock
@@ -62,6 +63,8 @@ import io.github.nischaljs.hisab.ui.home.SMS_PERMISSIONS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.ZoneId
 
 private enum class Page { Main, Formats, Accounts, Sources, Categories }
 
@@ -248,6 +251,8 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit, 
                     Divider()
                     SettingRow(R.drawable.ic_list, stringResource(R.string.settings_formats), stringResource(R.string.settings_formats_body)) { onOpen(Page.Formats) }
                     Divider()
+                    ExportCsvRow()
+                    Divider()
                     SettingRow(R.drawable.ic_check, stringResource(R.string.settings_tour), stringResource(R.string.settings_tour_body), onShowTour)
                     Divider()
                     SettingRow(R.drawable.ic_next, stringResource(R.string.settings_updates), stringResource(R.string.settings_updates_body)) {
@@ -330,6 +335,45 @@ private fun RestoreDialog(onDismiss: () -> Unit, onRestore: (String) -> Unit) {
         confirmButton = { TextButton(enabled = entered.count { it.isLetterOrDigit() } == 20, onClick = { onRestore(entered) }) { Text(stringResource(R.string.restore_action)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+@Composable
+private fun ExportCsvRow() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var warning by remember { mutableStateOf(false) }
+    val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val exported = withContext(Dispatchers.IO) { runCatching { writeEntriesCsv(context, uri) }.getOrNull() }
+            if (exported == null) toast(context, R.string.export_failed)
+            else Toast.makeText(context, context.resources.getQuantityString(R.plurals.export_done, exported, exported), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    SettingRow(R.drawable.ic_list, stringResource(R.string.export_csv), stringResource(R.string.export_csv_body)) { warning = true }
+
+    if (warning) {
+        AlertDialog(
+            onDismissRequest = { warning = false },
+            title = { Text(stringResource(R.string.export_csv)) },
+            text = { Text(stringResource(R.string.export_warning), style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(onClick = {
+                    warning = false
+                    createFile.launch("hisab-${LocalDate.now()}.csv")
+                }) { Text(stringResource(R.string.export_action)) }
+            },
+            dismissButton = { TextButton(onClick = { warning = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}
+
+private fun writeEntriesCsv(context: Context, target: Uri): Int {
+    val lines = context.hisab.ledger.allEntriesOldestFirst()
+    val output = checkNotNull(context.contentResolver.openOutputStream(target)) { "Cannot open the chosen file" }
+    output.use { it.write(entriesCsv(lines, ZoneId.systemDefault()).toByteArray(Charsets.UTF_8)) }
+    return lines.size
 }
 
 @Composable
