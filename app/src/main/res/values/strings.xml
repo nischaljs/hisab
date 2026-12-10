@@ -223,7 +223,10 @@
     <string name="teach_learned_title">Learned</string>
     <string name="teach_learned_body">%1$d more messages like this were saved too.</string>
     <string name="teach_learned_none">The next message like this will be read by itself.</string>
-    <string name="teach_left">%1$d formats left to check</string>
+    <plurals name="teach_left">
+        <item quantity="one">%1$d kind of message left</item>
+        <item quantity="other">%1$d kinds of messages left</item>
+    </plurals>
     <string name="teach_later">Do the rest later</string>
 
     <string name="settings_sources">Money sources</string>

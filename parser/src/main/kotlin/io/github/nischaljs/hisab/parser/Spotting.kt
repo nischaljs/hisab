@@ -6,8 +6,8 @@ private val PREFIXED_AMOUNT = Regex("""(?i)(?:NPR\.?|Rs\.?|रु\.?|रू\.?)\
 private val SUFFIXED_AMOUNT = Regex("""(?i)($AMOUNT_PATTERN)\s*NPR\b""")
 private val BALANCE_CUE = Regex("""(?i)\b(?:bal|balance|avl|avail|available)\b[^0-9०-९]{0,20}$""")
 private val ACCOUNT_HINT = Regex("""[xX*#]{2,}-?\d{3,6}""")
-private val OUT_WORDS = Regex("""(?i)\b(?:debited|debit|withdrawn|withdrawal|paid|sent|spent|purchase|transferred to)\b""")
-private val IN_WORDS = Regex("""(?i)\b(?:credited|credit|deposited|deposit|received|refund(?:ed)?)\b""")
+private val OUT_WORDS = Regex("""(?i)\b(?:debited|debit|withdrawn|withdrawal|paid|sent|spent|purchase|transferred to|used\s+for)\b""")
+private val IN_WORDS = Regex("""(?i)\b(?:credited|credit(?!\s*card)|deposited|deposit|received|refund(?:ed)?)\b""")
 private val NOT_MONEY = Regex(
     """(?i)\b(?:otp|one[- ]time password|verification code|passcode|failed|declined|unsuccessful|""" +
         """promo code|T&C|data usage|service number|recharge garda)\b""",

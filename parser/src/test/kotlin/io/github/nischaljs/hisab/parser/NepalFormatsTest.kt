@@ -107,6 +107,16 @@ class NepalFormatsTest {
         assertTrue(clear("NPR 450.00 debited from A/C XXXX1234 for rent."))
         assertFalse(clear("NPR 450.00 debited for rent."))
         assertFalse(clear("NPR 450.00 debited from A/C XXXX1234, charge NPR 5.00."))
+        assertFalse(clear("NPR 5,000.00 will be debited from A/C XXXX1234 on 15-12 for EMI."))
+    }
+
+    @Test
+    fun creditCardUseIsSpendingAndNeedsALook() {
+        val message = Message("Bank", "Your Credit Card XXXX1234 has been used for NPR 2,000.00 at DARAZ. Avl Limit NPR 48,000.00", 0)
+        val guess = (read(message, emptyList()) as Reading.Guess).transaction
+        assertEquals(Direction.Out, guess.direction)
+        assertEquals(200_000L, guess.paisa)
+        assertFalse(isClearGuess(message, guess))
     }
 
     @Test

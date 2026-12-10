@@ -67,8 +67,7 @@ internal fun TeachStep(onDone: () -> Unit) {
     val app = context.hisab
     var phase by remember { mutableStateOf<Phase>(Phase.Check) }
     val data = rememberLedger(TeachData()) {
-        val formats = reviewsFromMoneySources()
-            .map { it to app.intake.guess(it) }
+        val formats = app.intake.guessAll(reviewsFromMoneySources())
             .groupBy { (review, guess) -> guess?.let { formatOf(review.toMessage(), it) } ?: "review:${review.id}" }
             .values
         val biggest = formats.maxByOrNull { it.size }
@@ -201,7 +200,7 @@ private fun CategoryPage(transaction: Transaction, categories: List<Account>, on
 private fun LeftLabel(left: Int, onLater: () -> Unit) {
     Row(Modifier.fillMaxWidth()) {
         Text(
-            stringResource(R.string.teach_left, left),
+            pluralStringResource(R.plurals.teach_left, left, left),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),

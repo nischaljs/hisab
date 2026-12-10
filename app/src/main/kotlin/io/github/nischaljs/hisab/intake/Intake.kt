@@ -7,6 +7,7 @@ import io.github.nischaljs.hisab.parser.Message
 import io.github.nischaljs.hisab.parser.Reading
 import io.github.nischaljs.hisab.parser.Template
 import io.github.nischaljs.hisab.parser.Transaction
+import io.github.nischaljs.hisab.parser.canShareAnswer
 import io.github.nischaljs.hisab.parser.formatOf
 import io.github.nischaljs.hisab.parser.isClearGuess
 import io.github.nischaljs.hisab.parser.learn
@@ -27,19 +28,22 @@ class Intake(private val ledgerProvider: () -> Ledger) {
 
     fun confirm(review: Review, transaction: Transaction, categoryId: Long, done: (settled: Int) -> Unit = {}) {
         var settled = 0
-        enqueue(done = { done(settled) }) { settled = confirmNow(review, transaction, categoryId) }
+        enqueue(done = { done(settled) }) { settled = confirmNow(review, transaction, categoryId) ?: 0 }
     }
 
-    private fun confirmNow(review: Review, transaction: Transaction, categoryId: Long): Int {
+    // Null when the message was already handled elsewhere.
+    private fun confirmNow(review: Review, transaction: Transaction, categoryId: Long): Int? {
         val message = review.toMessage()
         val waitingBefore = ledger.reviewCountFrom(review.sender)
-        ledger.atomically<Unit> {
-            if (!dropReview(review.id)) return@atomically
+        val confirmed = ledger.atomically {
+            if (!dropReview(review.id)) return@atomically false
             if (source(review.sender) == null) decideSource(review.sender, isMoney = true)
             learn(message, transaction)?.let { saveTemplate(review.sender, it.encode(), System.currentTimeMillis()) }
             book(message, transaction, categoryId)
             transaction.counterparty?.let { rememberCategory(it, categoryId) }
+            true
         }
+        if (!confirmed) return null
         settleWaitingReviews()
         return (waitingBefore - 1 - ledger.reviewCountFrom(review.sender)).coerceAtLeast(0)
     }
@@ -50,14 +54,16 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         enqueue(done = { done(settled) }) {
             val format = guess(review)?.let { formatOf(review.toMessage(), it) }
             val others = ledger.reviewsFromMoneySources().filter { it.id != review.id && it.sender == review.sender }
-            settled = confirmNow(review, transaction, categoryId)
+            settled = confirmNow(review, transaction, categoryId) ?: return@enqueue
             if (format == null) return@enqueue
             ledger.atomically<Unit> {
                 others.forEach { other ->
+                    val message = other.toMessage()
                     val otherGuess = guess(other) ?: return@forEach
-                    if (formatOf(other.toMessage(), otherGuess) != format || !dropReview(other.id)) return@forEach
-                    val sameParty = otherGuess.counterparty == transaction.counterparty
-                    book(other.toMessage(), otherGuess, categoryId.takeIf { sameParty })
+                    if (formatOf(message, otherGuess) != format || !canShareAnswer(message, otherGuess, transaction)) return@forEach
+                    if (!dropReview(other.id)) return@forEach
+                    val sameParty = otherGuess.counterparty != null && otherGuess.counterparty == transaction.counterparty
+                    book(message, otherGuess, categoryId.takeIf { sameParty })
                     settled++
                 }
             }
@@ -79,8 +85,16 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         settleWaitingReviews()
     }
 
-    fun guess(review: Review): Transaction? =
-        when (val reading = read(review.toMessage(), templatesFor(review.sender))) {
+    fun guess(review: Review): Transaction? = guess(review, templatesFor(review.sender))
+
+    // Loads each sender's learned formats once, for screens that read many waiting messages.
+    fun guessAll(reviews: List<Review>): List<Pair<Review, Transaction?>> {
+        val templates = mutableMapOf<String, List<Template>>()
+        return reviews.map { it to guess(it, templates.getOrPut(it.sender) { templatesFor(it.sender) }) }
+    }
+
+    private fun guess(review: Review, templates: List<Template>): Transaction? =
+        when (val reading = read(review.toMessage(), templates)) {
             is Reading.Known -> reading.transaction
             is Reading.Guess -> reading.transaction
             Reading.Ignored -> null
