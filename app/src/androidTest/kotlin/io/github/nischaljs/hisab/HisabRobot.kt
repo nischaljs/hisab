@@ -3,6 +3,7 @@ package io.github.nischaljs.hisab
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -57,10 +58,14 @@ class HisabRobot {
     }
 
     fun scrollUntilVisible(text: String) {
+        val target = By.text(text)
         repeat(12) {
-            if (device.hasObject(By.text(text))) return
-            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 5, device.displayWidth / 2, device.displayHeight / 3, 30)
+            if (device.hasObject(target)) return
+            val scrollable = runCatching { device.findObject(By.scrollable(true)) }.getOrNull()
+            if (scrollable == null) device.wait(Until.hasObject(By.scrollable(true)), 1_000)
+            else runCatching { scrollable.scrollUntil(Direction.DOWN, Until.hasObject(target)) }
             device.waitForIdle()
         }
+        waitFor(text)
     }
 }
