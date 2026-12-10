@@ -23,8 +23,9 @@ class Intake(private val ledgerProvider: () -> Ledger) {
     private val ledger get() = ledgerProvider()
 
     fun receive(messages: List<Message>, done: () -> Unit = {}): Future<*> = enqueue(done) {
+        val templates = mutableMapOf<String, List<Template>>()
         messages.forEach { message ->
-            runCatching { handle(message) }.onFailure { Log.w(TAG, "Could not read a message from ${message.sender}", it) }
+            runCatching { handle(message, templates.getOrPut(message.sender) { templatesFor(message.sender) }) }.onFailure { Log.w(TAG, "Could not read a message from ${message.sender}", it) }
         }
     }
 
@@ -102,9 +103,9 @@ class Intake(private val ledgerProvider: () -> Ledger) {
             Reading.Ignored -> null
         }
 
-    private fun handle(message: Message) = ledger.atomically<Unit> {
+    private fun handle(message: Message, templates: List<Template>) = ledger.atomically<Unit> {
         if (source(message.sender)?.isMoney == false) return@atomically
-        val reading = read(message, templatesFor(message.sender))
+        val reading = read(message, templates)
         if (!markSeen(message.fingerprint(), message.receivedAt)) {
             reviseSaved(message, reading)
             return@atomically

@@ -28,6 +28,8 @@ class LearningFlowTest {
     fun walletLoadIsATransferNotSpending() {
         robot.launch()
         robot.waitFor("eSewa Load")
+        robot.waitFor("−Rs 500")
         robot.waitFor("Rs 1,725")
+        robot.waitUntilGone("Check 1 message")
     }
 }

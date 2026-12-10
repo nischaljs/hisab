@@ -17,7 +17,7 @@ private val NOT_MONEY = Regex(
 private val SIM_PROVIDERS = Regex("""(?i)^(?:.*ncell.*|ntc\w*|nt|nta|1415|1498|smart\s*cell|namaste|nepal\s*telecom)$""")
 
 // Nabil-style "Remarks: eSewa Load 12345 Download App: ..." keeps its only detail here.
-private val REMARK_TEXT = Regex("""(?i)\bremarks?\s*:\s*(.+?)(?=\s*(?:download app|https?://|$))""")
+private val REMARK_TEXT = Regex("""(?i)\bremarks?\s*:\s*(.+?)(?=\s*(?:download app|https?://|\.\s|\b(?:avl|avail|bal|balance|ref)\b|$))""")
 private val ON_BEHALF_OF = Regex("""(?i)\bon behalf of\s+['"]([^'"]{2,60})['"]""")
 private val COUNTERPARTY = Regex(
     """(?i)\b(?:to|at|from|for|remarks?|rmk)\b:?\s+([\p{L}0-9&'@/._ -]{2,40}?)(?=\s*(?:[.,;]|\bon\b|\bbal|\bavl|\bref|$))""",
@@ -60,7 +60,7 @@ internal fun spotCounterparty(text: String): String? =
         .firstOrNull { party -> party.isNotEmpty() && spotAmounts(party).isEmpty() && !ACCOUNT_HINT.containsMatchIn(party) }
 
 // Numbers in a remark are references, so "MPAY NABIL,1234567" and "MPAY NABIL,7654321" are one payee.
-private fun spotRemark(text: String): String? =
+internal fun spotRemark(text: String): String? =
     REMARK_TEXT.find(text)?.groupValues?.get(1)
         ?.replace(Regex("""\d+"""), " ")
         ?.replace(Regex("""\s+"""), " ")

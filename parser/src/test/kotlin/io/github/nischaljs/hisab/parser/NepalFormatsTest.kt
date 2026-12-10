@@ -155,4 +155,18 @@ class NepalFormatsTest {
         assertTrue(isNotice(Message("Bank", "NPR 5,000.00 will be debited from A/C XXXX1234 on 15-12 for EMI.", 0)))
         assertFalse(isNotice(Message("Bank", "NPR 5,000.00 debited from A/C XXXX1234. Remarks: rent due", 0)))
     }
+
+    @Test
+    fun remarkStopsBeforeTheBalance() {
+        val message = Message("Bank", "NPR 450.00 debited from A/C XXXX1234. Remarks: rent. Avl Bal NPR 8,975.50", 0)
+        assertEquals("rent", (read(message, emptyList()) as Reading.Guess).transaction.counterparty)
+    }
+
+    @Test
+    fun learnedFormatsUseTheCleanRemark() {
+        fun nabil(remark: String) = Message("Nabil_Alert", "Dear Customer, Your 012##00573 has been withdrawn by NPR 500.00 on 10/12/2026 10:00:00, Remarks: $remark Download App: https://example.com", 0)
+        val first = nabil("eSewa Load 98123")
+        val template = learn(first, (read(first, emptyList()) as Reading.Guess).transaction)!!
+        assertEquals("Load Wallet Khalti", (read(nabil("Load Wallet Khalti"), listOf(template)) as Reading.Known).transaction.counterparty)
+    }
 }

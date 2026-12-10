@@ -155,6 +155,32 @@ class LedgerTest {
     }
 
     @Test
+    fun aSpendingPickNeverMovesIncome() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val food = ledger.accountByKey("category:food")!!
+        val income = ledger.record(1_000, Entry("NPR", listOf(Posting(bank.id, 300), Posting(ledger.accountByKey(OTHER_INCOME)!!.id, -300))), "FON:IBFT", "sms")
+
+        ledger.categorizeSamePayee("FON:IBFT", food.id)
+
+        assertEquals(OTHER_INCOME, ledger.entry(income)?.category?.key)
+    }
+
+    @Test
+    fun walletOwnMessageJoinsTheBankTransfer() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val wallet = ledger.account(AccountKind.Asset, "eSewa", "test:esewa")
+        val loaded = ledger.record(1_000_000, Entry("NPR", listOf(Posting(wallet.id, 50_000), Posting(ledger.accountByKey(OTHER_INCOME)!!.id, -50_000))), null, "sms")
+
+        assertEquals(loaded, ledger.walletEntryNear(wallet.id, 1_200_000, 50_000))
+        ledger.makeTransferFrom(loaded, bank.id)
+
+        assertNull(ledger.entry(loaded)?.category)
+        assertEquals(-50_000L, ledger.balances().first { it.account.id == bank.id }.paisa)
+        assertEquals(loaded, ledger.transferInto(wallet.id, 1_100_000, 50_000))
+        assertTrue(ledger.totals(AccountKind.Income, Period(0, 2_000_000)).isEmpty())
+    }
+
+    @Test
     fun pickingACategorySortsThatPayeesWaitingEntries() {
         val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
         val other = ledger.accountByKey(OTHER_SPENDING)!!

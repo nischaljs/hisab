@@ -13,6 +13,7 @@ import java.util.UUID
 
 private const val DUPLICATE_WINDOW_MS = 10 * 60_000L
 private const val SAME_SMS_WINDOW_MS = 2 * 60 * 1000L
+private const val SAME_MONEY_WINDOW_MS = 10 * 60 * 1000L
 private const val ENTRY_COLUMNS = """
     e.id, e.occurred_at, e.note, e.source,
     ma.id, ma.kind, ma.name, ma.source_key, m.paisa,
@@ -209,15 +210,47 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
     fun smsEntryNear(at: Long, accountPaisa: Long): Long? =
         query(
             """SELECT e.id FROM entries e JOIN postings p ON p.entry_id = e.id JOIN accounts a ON a.id = p.account_id
-               WHERE e.source = 'sms' AND a.kind IN ('Asset', 'Liability') AND p.paisa = ? AND ABS(e.occurred_at - ?) <= ?
+               WHERE e.source = 'sms' AND a.kind IN ('Asset', 'Liability') AND p.paisa = ? AND e.occurred_at BETWEEN ? AND ?
                ORDER BY ABS(e.occurred_at - ?) LIMIT 1""",
-            accountPaisa, at, SAME_SMS_WINDOW_MS, at,
+            accountPaisa, at - SAME_SMS_WINDOW_MS, at + SAME_SMS_WINDOW_MS, at,
         ) { getLong(0) }.firstOrNull()
 
     // Fills what newer reading rules know; a category the user picked is never replaced.
     fun reviseSmsEntry(entryId: Long, note: String?, counterAccountId: Long?) = write {
         note?.let { db.execSQL("UPDATE entries SET note = ? WHERE id = ? AND note IS NULL", arrayOf<Any>(it, entryId)) }
-        counterAccountId?.let { replaceDefaultCategory(entryId, it) }
+        counterAccountId?.let {
+            replaceDefaultCategory(entryId, it)
+            reanchor(it)
+        }
+    }
+
+    // A wallet's own message, already saved as income or spending, is the same money as the bank's transfer.
+    fun walletEntryNear(walletAccountId: Long, at: Long, paisa: Long): Long? =
+        query(
+            """SELECT e.id FROM entries e JOIN postings w ON w.entry_id = e.id AND w.account_id = ? AND w.paisa = ?
+               JOIN postings c ON c.entry_id = e.id JOIN accounts ca ON ca.id = c.account_id AND ca.kind IN ('Income', 'Expense')
+               WHERE e.occurred_at BETWEEN ? AND ? ORDER BY ABS(e.occurred_at - ?) LIMIT 1""",
+            walletAccountId, paisa, at - SAME_MONEY_WINDOW_MS, at + SAME_MONEY_WINDOW_MS, at,
+        ) { getLong(0) }.firstOrNull()
+
+    // The bank's transfer into a wallet, already saved, is the same money as the wallet's own "loaded" message.
+    fun transferInto(walletAccountId: Long, at: Long, paisa: Long): Long? =
+        query(
+            """SELECT e.id FROM entries e JOIN postings w ON w.entry_id = e.id AND w.account_id = ? AND w.paisa = ?
+               JOIN postings b ON b.entry_id = e.id AND b.account_id != w.account_id JOIN accounts ba ON ba.id = b.account_id AND ba.kind IN ('Asset', 'Liability')
+               WHERE e.occurred_at BETWEEN ? AND ? LIMIT 1""",
+            walletAccountId, paisa, at - SAME_MONEY_WINDOW_MS, at + SAME_MONEY_WINDOW_MS,
+        ) { getLong(0) }.firstOrNull()
+
+    // Turns that wallet entry into the transfer with the bank, so the money is counted once.
+    fun makeTransferFrom(entryId: Long, bankAccountId: Long) = write {
+        db.execSQL(
+            """UPDATE postings SET account_id = ? WHERE entry_id = ?
+               AND account_id IN (SELECT id FROM accounts WHERE kind IN ('Income', 'Expense'))
+               AND NOT EXISTS (SELECT 1 FROM postings WHERE entry_id = ? AND account_id = ?)""",
+            arrayOf<Any>(bankAccountId, entryId, entryId, bankAccountId),
+        )
+        reanchor(bankAccountId)
     }
 
     // A category picked for one payee also sorts that payee's entries still waiting in "Other".
@@ -225,11 +258,19 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
         query("SELECT id FROM entries WHERE note = ? COLLATE NOCASE", note) { getLong(0) }.forEach { replaceDefaultCategory(it, categoryId) }
     }
 
+    // Only the default of the same kind is replaced, so a spending pick never lands on income.
     private fun replaceDefaultCategory(entryId: Long, accountId: Long) {
+        val kind = accountById(accountId)?.kind ?: return
+        val defaults = when (kind) {
+            AccountKind.Expense -> listOf(OTHER_SPENDING)
+            AccountKind.Income -> listOf(OTHER_INCOME)
+            else -> listOf(OTHER_SPENDING, OTHER_INCOME)
+        }
         db.execSQL(
             """UPDATE postings SET account_id = ? WHERE entry_id = ?
-               AND account_id IN (SELECT id FROM accounts WHERE source_key IN (?, ?))""",
-            arrayOf<Any>(accountId, entryId, OTHER_SPENDING, OTHER_INCOME),
+               AND account_id IN (SELECT id FROM accounts WHERE source_key IN (${defaults.joinToString { "?" }}))
+               AND NOT EXISTS (SELECT 1 FROM postings WHERE entry_id = ? AND account_id = ?)""",
+            arrayOf<Any>(accountId, entryId, *defaults.toTypedArray(), entryId, accountId),
         )
     }
 
