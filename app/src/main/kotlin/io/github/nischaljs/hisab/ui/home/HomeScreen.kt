@@ -37,6 +37,7 @@ import io.github.nischaljs.hisab.ledger.AccountKind
 import io.github.nischaljs.hisab.ledger.Balance
 import io.github.nischaljs.hisab.ledger.EntryLine
 import io.github.nischaljs.hisab.ledger.UndecidedSender
+import io.github.nischaljs.hisab.ui.CalendarMonth
 import io.github.nischaljs.hisab.ui.EmptyState
 import io.github.nischaljs.hisab.ui.EntryRow
 import io.github.nischaljs.hisab.ui.LocalResumeCount
@@ -47,12 +48,10 @@ import io.github.nischaljs.hisab.ui.ValueRow
 import io.github.nischaljs.hisab.ui.SectionTitle
 import io.github.nischaljs.hisab.ui.SourceQuestion
 import io.github.nischaljs.hisab.ui.bankSenders
-import io.github.nischaljs.hisab.ui.label
-import io.github.nischaljs.hisab.ui.period
+import io.github.nischaljs.hisab.ui.calendarMonth
 import io.github.nischaljs.hisab.ui.rememberLedger
 import io.github.nischaljs.hisab.ui.rupees
 import io.github.nischaljs.hisab.ui.tourTarget
-import java.time.YearMonth
 
 private const val REVIEWS_SHOWN = 3
 
@@ -76,7 +75,7 @@ val SMS_PERMISSIONS = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permissi
 fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSeeAll: () -> Unit) {
     val context = LocalContext.current
     val app = context.hisab
-    val month = YearMonth.now()
+    val month = calendarMonth()
     val scan by app.scan.collectAsState()
     val resumes = LocalResumeCount.current
     var smsAllowed by remember(resumes) { mutableStateOf(SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) }
@@ -91,7 +90,7 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
     }
 
     val data = rememberLedger(HomeData(), month, showAllReviews) {
-        val period = month.period()
+        val period = month.period
         val waiting = reviewsFromMoneySources()
         HomeData(
             spent = totals(AccountKind.Expense, period).sumOf { it.paisa },
@@ -190,10 +189,10 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
 }
 
 @Composable
-private fun MonthSummary(month: YearMonth, data: HomeData, modifier: Modifier) {
+private fun MonthSummary(month: CalendarMonth, data: HomeData, modifier: Modifier) {
     Column(modifier) {
         Text(
-            stringResource(R.string.home_spent_in, month.label()),
+            stringResource(R.string.home_spent_in, month.label),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -1,6 +1,8 @@
 package io.github.nischaljs.hisab
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nischaljs.hisab.calendar.BikramSambat
+import java.time.LocalDate
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -31,5 +33,12 @@ class LearningFlowTest {
         robot.waitFor("−Rs 500")
         robot.waitFor("Rs 1,725")
         robot.waitUntilGone("Check 1 message")
+    }
+
+    @Test
+    fun showsMonthInBikramSambat() {
+        val today = BikramSambat.fromGregorian(LocalDate.now())!!
+        robot.launch()
+        robot.waitFor("Spent in ${BikramSambat.monthName(today.month)} ${today.year}")
     }
 }

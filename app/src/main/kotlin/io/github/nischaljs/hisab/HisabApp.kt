@@ -5,6 +5,7 @@ import android.content.Context
 import io.github.nischaljs.hisab.backup.Backup
 import io.github.nischaljs.hisab.intake.Intake
 import io.github.nischaljs.hisab.ledger.Ledger
+import io.github.nischaljs.hisab.ui.AppCalendar
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class HisabApp : Application() {
@@ -15,6 +16,11 @@ class HisabApp : Application() {
     @Volatile var unlocked = false
     @Volatile var leftAt = 0L
     val scan = MutableStateFlow<ScanState>(ScanState.Idle)
+
+    override fun onCreate() {
+        super.onCreate()
+        AppCalendar.bikramSambat = prefs.bikramSambat
+    }
 }
 
 val Context.hisab: HisabApp get() = applicationContext as HisabApp

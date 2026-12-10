@@ -14,5 +14,6 @@ Rules that shape the code:
 - The app has no internet permission. Backups will go through the Android file picker (planned).
 - The ledger will use SQLCipher directly with plain SQL (planned). No ORM or code generation.
 - Screenshots are allowed on purpose.
+- Dates and months show in Bikram Sambat by default (Settings can switch to AD). The ledger stores epoch millis; only labels and month boundaries follow the chosen calendar. The BS table in `app/.../calendar/BikramSambat.kt` covers BS 2000 to 2100.
 
 Message flow: intake, then classify, learned template, generic reader, and finally a review card that asks the user once and saves a new template.

@@ -95,6 +95,9 @@
     <string name="settings_lock">App lock</string>
     <string name="settings_lock_body">Ask for fingerprint or screen lock when opening Hisab.</string>
     <string name="settings_lock_unavailable">Set a screen lock on this phone first.</string>
+    <string name="settings_calendar">Calendar</string>
+    <string name="settings_calendar_bs">Bikram Sambat (BS)</string>
+    <string name="settings_calendar_bs_body">Dates read like 24 Mangsir 2083. Turn off for Gregorian (AD) dates.</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_data">Your data</string>
     <string name="settings_accounts">Accounts</string>
