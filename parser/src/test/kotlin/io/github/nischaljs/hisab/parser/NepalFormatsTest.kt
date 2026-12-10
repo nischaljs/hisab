@@ -132,4 +132,27 @@ class NepalFormatsTest {
             format("Fund of NPR 450.00 credited from QR merchant ABC."),
         )
     }
+
+    @Test
+    fun remarksBecomeThePayeeAndWalletLoadsAreTransfers() {
+        fun payee(remark: String) = (read(Message("Nabil_Alert", "Dear Customer, Your 012##00573 has been withdrawn by NPR 500.00 on 10/12/2026 10:00:00, Remarks: $remark\nDownload App: https://example.com", 0), emptyList()) as Reading.Guess).transaction.counterparty
+        assertEquals("eSewa Load", payee("eSewa Load 98123"))
+        assertEquals("MPAY FPQR", payee("MPAY FPQR,4455667"))
+        assertEquals("eSewa", walletOf(payee("eSewa Load 98123")))
+        assertEquals("Khalti", walletOf(payee("Load Wallet Khalti")))
+        assertEquals("eSewa", walletOf(payee("ESW WD:12345")))
+        assertEquals(null, walletOf(payee("MPAY FPQR,4455667")))
+    }
+
+    @Test
+    fun everyNcellSenderIsThePhoneNetwork() {
+        listOf("Ncell_Info", "My_NcellApp", "UseNcellApp", "Ncell Offer", "NTC").forEach { assertTrue(it, isSimProvider(it)) }
+        assertFalse(isSimProvider("NCHL"))
+    }
+
+    @Test
+    fun noticesAreNotLearnedButRemarksDoNotCount() {
+        assertTrue(isNotice(Message("Bank", "NPR 5,000.00 will be debited from A/C XXXX1234 on 15-12 for EMI.", 0)))
+        assertFalse(isNotice(Message("Bank", "NPR 5,000.00 debited from A/C XXXX1234. Remarks: rent due", 0)))
+    }
 }

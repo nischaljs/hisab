@@ -8,7 +8,9 @@ import io.github.nischaljs.hisab.parser.Reading
 import io.github.nischaljs.hisab.parser.Template
 import io.github.nischaljs.hisab.parser.Transaction
 import io.github.nischaljs.hisab.parser.canShareAnswer
+import io.github.nischaljs.hisab.parser.Direction
 import io.github.nischaljs.hisab.parser.formatOf
+import io.github.nischaljs.hisab.parser.isNotice
 import io.github.nischaljs.hisab.parser.isClearGuess
 import io.github.nischaljs.hisab.parser.learn
 import io.github.nischaljs.hisab.parser.read
@@ -38,7 +40,7 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         val confirmed = ledger.atomically {
             if (!dropReview(review.id)) return@atomically false
             if (source(review.sender) == null) decideSource(review.sender, isMoney = true)
-            learn(message, transaction)?.let { saveTemplate(review.sender, it.encode(), System.currentTimeMillis()) }
+            if (!isNotice(message)) learn(message, transaction)?.let { saveTemplate(review.sender, it.encode(), System.currentTimeMillis()) }
             book(message, transaction, categoryId)
             transaction.counterparty?.let { rememberCategory(it, categoryId) }
             true
@@ -101,14 +103,33 @@ class Intake(private val ledgerProvider: () -> Ledger) {
         }
 
     private fun handle(message: Message) = ledger.atomically<Unit> {
-        if (source(message.sender)?.isMoney == false || !markSeen(message.fingerprint(), message.receivedAt)) return@atomically
-        when (val reading = read(message, templatesFor(message.sender))) {
+        if (source(message.sender)?.isMoney == false) return@atomically
+        val reading = read(message, templatesFor(message.sender))
+        if (!markSeen(message.fingerprint(), message.receivedAt)) {
+            reviseSaved(message, reading)
+            return@atomically
+        }
+        when (reading) {
             is Reading.Known -> book(message, reading.transaction)
             is Reading.Guess ->
                 if (source(message.sender)?.isMoney == true && isClearGuess(message, reading.transaction)) book(message, reading.transaction)
                 else queueReview(message.sender, message.body, message.receivedAt)
             Reading.Ignored -> Unit
         }
+    }
+
+    // A message read before: bring its saved entry up to the current rules, if it was saved at all.
+    private fun Ledger.reviseSaved(message: Message, reading: Reading) {
+        val transaction = when (reading) {
+            is Reading.Known -> reading.transaction
+            is Reading.Guess -> reading.transaction
+            Reading.Ignored -> return
+        }
+        val signed = if (transaction.direction == Direction.Out) -transaction.paisa else transaction.paisa
+        val entryId = smsEntryNear(message.receivedAt, signed) ?: return
+        val bankAccountId = source(message.sender)?.accountId ?: busiestAccountOf(message.sender)?.id ?: return
+        val counter = walletTransferAccount(bankAccountId, transaction) ?: transaction.counterparty?.let(::categoryFor)
+        reviseSmsEntry(entryId, transaction.counterparty, counter)
     }
 
     private fun settleWaitingReviews() = ledger.atomically<Unit> {

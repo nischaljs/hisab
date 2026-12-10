@@ -79,7 +79,10 @@ fun EntrySheet(entryId: Long, onClose: () -> Unit) {
                 CategoryPicker(data.categories, line.category?.id) { id ->
                     write {
                         setCategory(line.entryId, id)
-                        line.note?.let { rememberCategory(it, id) }
+                        line.note?.let {
+                            rememberCategory(it, id)
+                            categorizeSamePayee(it, id)
+                        }
                     }
                 }
                 Text(

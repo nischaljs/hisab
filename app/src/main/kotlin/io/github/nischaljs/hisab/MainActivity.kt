@@ -46,6 +46,8 @@ import io.github.nischaljs.hisab.ui.budgets.BudgetsScreen
 import io.github.nischaljs.hisab.ui.entry.AddEntrySheet
 import io.github.nischaljs.hisab.ui.entry.EntrySheet
 import io.github.nischaljs.hisab.ui.home.HomeScreen
+import io.github.nischaljs.hisab.intake.READING_RULES
+import io.github.nischaljs.hisab.intake.startInboxScan
 import io.github.nischaljs.hisab.ui.settings.SettingsScreen
 import io.github.nischaljs.hisab.ui.setup.SetupScreen
 import io.github.nischaljs.hisab.ui.tourTarget
@@ -70,7 +72,10 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         relockIfAway()
         locked = lockWanted() && !hisab.unlocked
-        if (savedInstanceState == null) hisab.intake.tidy()
+        if (savedInstanceState == null) {
+            hisab.intake.tidy()
+            if (hisab.prefs.inboxScanned && hisab.prefs.readingRules < READING_RULES) startInboxScan(this)
+        }
         setContent {
             HisabTheme {
                 CompositionLocalProvider(LocalResumeCount provides resumes) {

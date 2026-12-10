@@ -12,6 +12,7 @@ import java.io.File
 import java.util.UUID
 
 private const val DUPLICATE_WINDOW_MS = 10 * 60_000L
+private const val SAME_SMS_WINDOW_MS = 2 * 60 * 1000L
 private const val ENTRY_COLUMNS = """
     e.id, e.occurred_at, e.note, e.source,
     ma.id, ma.kind, ma.name, ma.source_key, m.paisa,
@@ -203,6 +204,34 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
 
     private fun categoryNamed(kind: AccountKind, name: String, exceptId: Long?): Boolean =
         count("SELECT COUNT(*) FROM accounts WHERE kind = ? AND name = ? COLLATE NOCASE AND id != ?", kind.name, name, exceptId ?: -1) > 0
+
+    // The SMS entry saved for this money movement, found by time and amount, since entries do not keep the SMS text.
+    fun smsEntryNear(at: Long, accountPaisa: Long): Long? =
+        query(
+            """SELECT e.id FROM entries e JOIN postings p ON p.entry_id = e.id JOIN accounts a ON a.id = p.account_id
+               WHERE e.source = 'sms' AND a.kind IN ('Asset', 'Liability') AND p.paisa = ? AND ABS(e.occurred_at - ?) <= ?
+               ORDER BY ABS(e.occurred_at - ?) LIMIT 1""",
+            accountPaisa, at, SAME_SMS_WINDOW_MS, at,
+        ) { getLong(0) }.firstOrNull()
+
+    // Fills what newer reading rules know; a category the user picked is never replaced.
+    fun reviseSmsEntry(entryId: Long, note: String?, counterAccountId: Long?) = write {
+        note?.let { db.execSQL("UPDATE entries SET note = ? WHERE id = ? AND note IS NULL", arrayOf<Any>(it, entryId)) }
+        counterAccountId?.let { replaceDefaultCategory(entryId, it) }
+    }
+
+    // A category picked for one payee also sorts that payee's entries still waiting in "Other".
+    fun categorizeSamePayee(note: String, categoryId: Long) = write {
+        query("SELECT id FROM entries WHERE note = ? COLLATE NOCASE", note) { getLong(0) }.forEach { replaceDefaultCategory(it, categoryId) }
+    }
+
+    private fun replaceDefaultCategory(entryId: Long, accountId: Long) {
+        db.execSQL(
+            """UPDATE postings SET account_id = ? WHERE entry_id = ?
+               AND account_id IN (SELECT id FROM accounts WHERE source_key IN (?, ?))""",
+            arrayOf<Any>(accountId, entryId, OTHER_SPENDING, OTHER_INCOME),
+        )
+    }
 
     fun categoryFor(party: String): Long? =
         query("SELECT account_id FROM merchant_rules WHERE party = ?", party.normalizedParty()) { getLong(0) }.firstOrNull()

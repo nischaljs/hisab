@@ -17,6 +17,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 private const val BATCH = 50
+
+// 2: remarks become payees and wallet loads become transfers.
+const val READING_RULES = 2
 private val scanner = Executors.newSingleThreadExecutor()
 
 // Batches go through the intake one at a time, so new SMS and taps are never stuck behind the whole scan.
@@ -32,7 +35,10 @@ fun startInboxScan(context: Context) {
             app.intake.receive(batch).get()
             app.scan.value = ScanState.Running(minOf((index + 1) * BATCH, messages.size), messages.size)
         }
-        if (messages != null) app.prefs.inboxScanned = true
+        if (messages != null) {
+            app.prefs.inboxScanned = true
+            app.prefs.readingRules = READING_RULES
+        }
         app.scan.value = ScanState.Finished(messages?.let(::summarize))
     }
 }
