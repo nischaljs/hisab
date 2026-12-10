@@ -14,7 +14,7 @@ class ExportTest {
     fun warnsBeforeExportingToCsv() {
         robot.launch()
         robot.tap("Settings")
-        robot.scrollTo("Export to CSV")
+        robot.scrollUntilVisible("Export to CSV")
         robot.tap("Export to CSV")
         robot.waitFor("This file is not encrypted")
         robot.tap("Cancel")
