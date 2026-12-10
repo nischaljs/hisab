@@ -35,6 +35,10 @@ fun rupees(paisa: Long, signed: Boolean = false): String {
 
 fun plainAmount(paisa: Long): String = (paisa / 100).toString() + if (paisa % 100 == 0L) "" else ".%02d".format(paisa % 100)
 
+// Before the start of the BS table there is no BS month, so going further back stops there.
+fun hasCalendarMonth(monthsAgo: Int): Boolean =
+    !AppCalendar.bikramSambat || bikramSambatMonth(LocalDate.now(zone), monthsAgo) != null
+
 fun calendarMonth(monthsAgo: Int = 0): CalendarMonth {
     val today = LocalDate.now(zone)
     if (AppCalendar.bikramSambat) bikramSambatMonth(today, monthsAgo)?.let { return it }
@@ -70,8 +74,10 @@ private fun bikramSambatDayLabel(day: LocalDate, today: LocalDate): String? {
     if (!AppCalendar.bikramSambat) return null
     val date = BikramSambat.fromGregorian(day) ?: return null
     val dayAndMonth = "${date.day} ${BikramSambat.monthName(date.month)}"
-    return if (date.year == BikramSambat.fromGregorian(today)?.year) "${day.format(DateTimeFormatter.ofPattern("EEE"))}, $dayAndMonth" else "$dayAndMonth ${date.year}"
+    return if (date.year == BikramSambat.fromGregorian(today)?.year) "${day.format(WEEKDAY)}, $dayAndMonth" else "$dayAndMonth ${date.year}"
 }
+
+private val WEEKDAY = DateTimeFormatter.ofPattern("EEE")
 
 fun timeLabel(millis: Long): String = Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern("h:mm a"))
 

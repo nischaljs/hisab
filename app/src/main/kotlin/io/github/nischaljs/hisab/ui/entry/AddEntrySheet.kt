@@ -153,7 +153,15 @@ fun AddEntrySheet(onClose: () -> Unit) {
                     pickDate = false
                 }) { Text(stringResource(R.string.action_done)) }
             },
-        ) { DatePicker(state) }
+        ) {
+            DatePicker(
+                state,
+                headline = {
+                    val picked = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                    Text(picked?.let(::dayLabel).orEmpty(), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp))
+                },
+            )
+        }
     }
 }
 

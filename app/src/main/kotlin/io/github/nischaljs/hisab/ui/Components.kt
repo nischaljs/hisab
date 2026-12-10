@@ -95,7 +95,7 @@ fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVa
 @Composable
 fun MonthSwitcher(month: CalendarMonth, monthsAgo: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        IconButton(onClick = { onChange(monthsAgo + 1) }) {
+        IconButton(onClick = { onChange(monthsAgo + 1) }, enabled = hasCalendarMonth(monthsAgo + 1)) {
             Icon(painterResource(R.drawable.ic_back), stringResource(R.string.month_previous))
         }
         Text(month.label, style = MaterialTheme.typography.titleMedium)
