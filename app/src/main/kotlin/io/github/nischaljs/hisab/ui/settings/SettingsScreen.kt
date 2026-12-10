@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,17 +49,21 @@ import androidx.fragment.app.FragmentActivity
 import io.github.nischaljs.hisab.R
 import io.github.nischaljs.hisab.backup.BackupWorker
 import io.github.nischaljs.hisab.backup.RestoreResult
+import io.github.nischaljs.hisab.export.entriesCsv
 import io.github.nischaljs.hisab.hisab
 import io.github.nischaljs.hisab.intake.startInboxScan
 import io.github.nischaljs.hisab.lock.canLock
 import io.github.nischaljs.hisab.lock.unlock
-import io.github.nischaljs.hisab.ui.LocalResumeCount
+import io.github.nischaljs.hisab.ui.AppCalendar
 import io.github.nischaljs.hisab.ui.BackupCodeDialog
+import io.github.nischaljs.hisab.ui.LocalResumeCount
 import io.github.nischaljs.hisab.ui.Panel
 import io.github.nischaljs.hisab.ui.SectionTitle
-import io.github.nischaljs.hisab.ui.AppCalendar
 import io.github.nischaljs.hisab.ui.dateTimeLabel
 import io.github.nischaljs.hisab.ui.home.SMS_PERMISSIONS
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -248,6 +253,8 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit, 
                     Divider()
                     SettingRow(R.drawable.ic_list, stringResource(R.string.settings_formats), stringResource(R.string.settings_formats_body)) { onOpen(Page.Formats) }
                     Divider()
+                    ExportCsvRow()
+                    Divider()
                     SettingRow(R.drawable.ic_check, stringResource(R.string.settings_tour), stringResource(R.string.settings_tour_body), onShowTour)
                     Divider()
                     SettingRow(R.drawable.ic_next, stringResource(R.string.settings_updates), stringResource(R.string.settings_updates_body)) {
@@ -330,6 +337,46 @@ private fun RestoreDialog(onDismiss: () -> Unit, onRestore: (String) -> Unit) {
         confirmButton = { TextButton(enabled = entered.count { it.isLetterOrDigit() } == 20, onClick = { onRestore(entered) }) { Text(stringResource(R.string.restore_action)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+@Composable
+private fun ExportCsvRow() {
+    val context = LocalContext.current
+    var warning by rememberSaveable { mutableStateOf(false) }
+    val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val app = context.applicationContext
+        // Not tied to the screen, so leaving Settings or rotating does not lose the file or the result.
+        CoroutineScope(Dispatchers.Main).launch {
+            val exported = withContext(Dispatchers.IO) { runCatching { writeEntriesCsv(app, uri) }.getOrNull() }
+            if (exported == null) toast(app, R.string.export_failed)
+            else Toast.makeText(app, app.resources.getQuantityString(R.plurals.export_done, exported, exported), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    SettingRow(R.drawable.ic_list, stringResource(R.string.export_csv), stringResource(R.string.export_csv_body)) { warning = true }
+
+    if (warning) {
+        AlertDialog(
+            onDismissRequest = { warning = false },
+            title = { Text(stringResource(R.string.export_csv)) },
+            text = { Text(stringResource(R.string.export_warning), style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(onClick = {
+                    warning = false
+                    createFile.launch("hisab-${LocalDate.now()}.csv")
+                }) { Text(stringResource(R.string.export_action)) }
+            },
+            dismissButton = { TextButton(onClick = { warning = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}
+
+private fun writeEntriesCsv(context: Context, target: Uri): Int {
+    val lines = context.hisab.ledger.allEntriesOldestFirst()
+    val output = checkNotNull(context.contentResolver.openOutputStream(target, "wt")) { "Cannot open the chosen file" }
+    output.use { it.write(entriesCsv(lines, ZoneId.systemDefault()).toByteArray(Charsets.UTF_8)) }
+    return lines.size
 }
 
 @Composable

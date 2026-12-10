@@ -12,6 +12,7 @@ data class EntryLine(
     val moneyAccount: Account,
     val paisa: Long,
     val category: Account?,
+    val transferTo: Account?,
 )
 
 data class CategoryTotal(val category: Account, val paisa: Long)

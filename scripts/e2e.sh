@@ -42,3 +42,5 @@ adb emu sms send 9800000001 "$WALLET_LOAD"
 run_test "LearningFlowTest#walletLoadIsATransferNotSpending"
 
 run_test "LearningFlowTest#showsMonthInBikramSambat"
+
+run_test "ExportTest#warnsBeforeExportingToCsv"

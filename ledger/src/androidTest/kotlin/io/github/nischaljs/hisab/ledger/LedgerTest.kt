@@ -211,6 +211,31 @@ class LedgerTest {
     }
 
     @Test
+    fun allEntriesOldestFirstNamesBothSidesOfATransfer() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val wallet = ledger.account(AccountKind.Asset, "eSewa", "test:wallet")
+        val food = ledger.accountByKey("category:food")!!
+        val salary = ledger.accountByKey("category:salary")!!
+        ledger.setBalance(bank.id, 1_000_000, at = 500)
+        ledger.record(3_000, Entry("NPR", listOf(Posting(wallet.id, -45_000), Posting(food.id, 45_000))), "Momo", "notification")
+        ledger.record(1_000, Entry("NPR", listOf(Posting(bank.id, 5_000_000), Posting(salary.id, -5_000_000))), null, "manual")
+        ledger.record(2_000, Entry("NPR", listOf(Posting(bank.id, -50_000), Posting(wallet.id, 50_000))), "eSewa Load", "sms")
+
+        val lines = ledger.allEntriesOldestFirst()
+
+        assertEquals(listOf(1_000L, 2_000L, 3_000L), lines.map { it.occurredAt })
+        val (income, transfer, spending) = lines
+        assertEquals(listOf(bank.id, salary.id), listOf(income.moneyAccount.id, income.category?.id))
+        assertNull(income.transferTo)
+        assertEquals(listOf(bank.id, wallet.id), listOf(transfer.moneyAccount.id, transfer.transferTo?.id))
+        assertEquals(-50_000L, transfer.paisa)
+        assertNull(transfer.category)
+        assertEquals(listOf(wallet.id, food.id), listOf(spending.moneyAccount.id, spending.category?.id))
+        assertEquals("notification", spending.source)
+        assertNull(spending.transferTo)
+    }
+
+    @Test
     fun backupRestoresWithTheRightCodeOnly() {
         val cash = ledger.accountByKey(CASH)!!
         ledger.setBalance(cash.id, 500_000)

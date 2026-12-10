@@ -136,6 +136,15 @@
     <string name="restore_done">Restored. Restarting Hisab…</string>
     <string name="restore_broken">Restore stopped part way. Restarting Hisab. Try the restore again.</string>
     <string name="restore_failed">Could not restore. Check the file and the code.</string>
+    <string name="export_csv">Export to CSV</string>
+    <string name="export_csv_body">Spending, income and transfers as a spreadsheet. Not a backup</string>
+    <string name="export_warning">This file is not encrypted. Anyone who gets it can read your spending.</string>
+    <string name="export_action">Export</string>
+    <plurals name="export_done">
+        <item quantity="one">Exported %d entry</item>
+        <item quantity="other">Exported %d entries</item>
+    </plurals>
+    <string name="export_failed">Export failed. Try again or choose another place.</string>
 
     <string name="formats_intro">Each format was learned from one message you confirmed. Forget a format if Hisab reads it wrong.</string>
     <string name="formats_empty">Nothing learned yet</string>

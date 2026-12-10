@@ -18,6 +18,7 @@ class HisabRobot {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
+    private val app = instrumentation.targetContext.packageName
 
     fun launch() {
         val context = instrumentation.targetContext
@@ -27,21 +28,24 @@ class HisabRobot {
     }
 
     fun waitFor(text: String): UiObject2 {
-        val found = device.wait(Until.findObject(By.textContains(text)), WAIT_MS)
+        val found = device.wait(Until.findObject(inApp(text)), WAIT_MS)
         assertNotNull("Expected to see \"$text\". On screen: ${onScreen()}", found)
         return found
     }
 
+    // Only the app's own windows, so a notification showing the SMS text never counts.
+    private fun inApp(text: String) = By.pkg(app).textContains(text)
+
     private fun onScreen(): String = device.findObjects(By.text(Pattern.compile(".+"))).joinToString(" | ") { runCatching { it.text }.getOrDefault("?") }
 
     fun typeText(text: String) {
-        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+        val field = device.wait(Until.findObject(By.pkg(app).clazz("android.widget.EditText")), WAIT_MS)
         assertNotNull("Expected a text field", field)
         field.text = text
     }
 
     fun waitUntilGone(text: String) {
-        assertTrue("Expected \"$text\" to go away", device.wait(Until.gone(By.textContains(text)), WAIT_MS))
+        assertTrue("Expected \"$text\" to go away", device.wait(Until.gone(inApp(text)), WAIT_MS))
     }
 
     // The screen can redraw between finding and clicking, so find again and retry.
@@ -57,13 +61,16 @@ class HisabRobot {
         }
     }
 
+    // A scroll can fling past the item, so the search goes down, then back up.
     fun scrollUntilVisible(text: String) {
-        val target = By.text(text)
-        repeat(12) {
+        val target = By.pkg(app).text(text)
+        val list = By.pkg(app).scrollable(true)
+        repeat(12) { attempt ->
             if (device.hasObject(target)) return
-            val scrollable = runCatching { device.findObject(By.scrollable(true)) }.getOrNull()
-            if (scrollable == null) device.wait(Until.hasObject(By.scrollable(true)), 1_000)
-            else runCatching { scrollable.scrollUntil(Direction.DOWN, Until.hasObject(target)) }
+            val scrollable = runCatching { device.findObject(list) }.getOrNull()
+            val direction = if (attempt % 2 == 0) Direction.DOWN else Direction.UP
+            if (scrollable == null) device.wait(Until.hasObject(list), 1_000)
+            else runCatching { scrollable.scrollUntil(direction, Until.hasObject(target)) }
             device.waitForIdle()
         }
         waitFor(text)
