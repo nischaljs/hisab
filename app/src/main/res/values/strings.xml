@@ -137,7 +137,7 @@
     <string name="restore_broken">Restore stopped part way. Restarting Hisab. Try the restore again.</string>
     <string name="restore_failed">Could not restore. Check the file and the code.</string>
     <string name="export_csv">Export to CSV</string>
-    <string name="export_csv_body">Save every entry as a spreadsheet file</string>
+    <string name="export_csv_body">Spending, income and transfers as a spreadsheet. Not a backup</string>
     <string name="export_warning">This file is not encrypted. Anyone who gets it can read your spending.</string>
     <string name="export_action">Export</string>
     <plurals name="export_done">

@@ -26,8 +26,9 @@ private const val ENTRY_JOINS = """
     LEFT JOIN postings c ON c.entry_id = e.id
         AND c.account_id IN (SELECT id FROM accounts WHERE kind IN ('Income', 'Expense'))
     LEFT JOIN accounts ca ON ca.id = c.account_id
-    LEFT JOIN postings t ON t.entry_id = e.id AND c.account_id IS NULL AND t.paisa > 0
-        AND t.account_id IN (SELECT id FROM accounts WHERE kind IN ('Asset', 'Liability'))
+    LEFT JOIN postings t ON t.entry_id = e.id AND c.account_id IS NULL AND t.account_id = (
+        SELECT p.account_id FROM postings p JOIN accounts pa ON pa.id = p.account_id
+        WHERE p.entry_id = e.id AND p.paisa > 0 AND pa.kind IN ('Asset', 'Liability') LIMIT 1)
     LEFT JOIN accounts ta ON ta.id = t.account_id"""
 private const val OPENING_SOURCE = "opening"
 private const val ADJUSTMENT = "adjustment"

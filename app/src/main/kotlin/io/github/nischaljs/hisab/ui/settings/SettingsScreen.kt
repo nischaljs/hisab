@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,18 +54,19 @@ import io.github.nischaljs.hisab.hisab
 import io.github.nischaljs.hisab.intake.startInboxScan
 import io.github.nischaljs.hisab.lock.canLock
 import io.github.nischaljs.hisab.lock.unlock
-import io.github.nischaljs.hisab.ui.LocalResumeCount
+import io.github.nischaljs.hisab.ui.AppCalendar
 import io.github.nischaljs.hisab.ui.BackupCodeDialog
+import io.github.nischaljs.hisab.ui.LocalResumeCount
 import io.github.nischaljs.hisab.ui.Panel
 import io.github.nischaljs.hisab.ui.SectionTitle
-import io.github.nischaljs.hisab.ui.AppCalendar
 import io.github.nischaljs.hisab.ui.dateTimeLabel
 import io.github.nischaljs.hisab.ui.home.SMS_PERMISSIONS
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.ZoneId
 
 private enum class Page { Main, Formats, Accounts, Sources, Categories }
 
@@ -340,14 +342,15 @@ private fun RestoreDialog(onDismiss: () -> Unit, onRestore: (String) -> Unit) {
 @Composable
 private fun ExportCsvRow() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var warning by remember { mutableStateOf(false) }
+    var warning by rememberSaveable { mutableStateOf(false) }
     val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val exported = withContext(Dispatchers.IO) { runCatching { writeEntriesCsv(context, uri) }.getOrNull() }
-            if (exported == null) toast(context, R.string.export_failed)
-            else Toast.makeText(context, context.resources.getQuantityString(R.plurals.export_done, exported, exported), Toast.LENGTH_SHORT).show()
+        val app = context.applicationContext
+        // Not tied to the screen, so leaving Settings or rotating does not lose the file or the result.
+        CoroutineScope(Dispatchers.Main).launch {
+            val exported = withContext(Dispatchers.IO) { runCatching { writeEntriesCsv(app, uri) }.getOrNull() }
+            if (exported == null) toast(app, R.string.export_failed)
+            else Toast.makeText(app, app.resources.getQuantityString(R.plurals.export_done, exported, exported), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -371,7 +374,7 @@ private fun ExportCsvRow() {
 
 private fun writeEntriesCsv(context: Context, target: Uri): Int {
     val lines = context.hisab.ledger.allEntriesOldestFirst()
-    val output = checkNotNull(context.contentResolver.openOutputStream(target)) { "Cannot open the chosen file" }
+    val output = checkNotNull(context.contentResolver.openOutputStream(target, "wt")) { "Cannot open the chosen file" }
     output.use { it.write(entriesCsv(lines, ZoneId.systemDefault()).toByteArray(Charsets.UTF_8)) }
     return lines.size
 }
