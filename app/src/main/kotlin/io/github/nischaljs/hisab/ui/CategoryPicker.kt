@@ -25,17 +25,19 @@ import io.github.nischaljs.hisab.ledger.Account
 @Composable
 fun CategoryPicker(categories: List<Account>, selected: Long?, onSelect: (Long) -> Unit) {
     var adding by remember { mutableStateOf(false) }
+    val kind = categories.firstOrNull()?.kind
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         categories.forEach { category ->
             FilterChip(selected = category.id == selected, onClick = { onSelect(category.id) }, label = { Text(category.name) })
         }
-        AssistChip(
-            onClick = { adding = true },
-            label = { Text(stringResource(R.string.category_new)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp)) },
-        )
+        if (kind != null) {
+            AssistChip(
+                onClick = { adding = true },
+                label = { Text(stringResource(R.string.category_new)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+        }
     }
-    val kind = categories.firstOrNull()?.kind
     if (adding && kind != null) {
         NewCategoryDialog(kind, onDismiss = { adding = false }) { added ->
             adding = false

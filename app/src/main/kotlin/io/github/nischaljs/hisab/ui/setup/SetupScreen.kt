@@ -66,7 +66,7 @@ fun SetupScreen(onFinished: () -> Unit) {
         SetupStep.Welcome -> WelcomeStep { goTo(SetupStep.Sms) }
         SetupStep.Sms -> SmsStep(onAllowed = { goTo(SetupStep.Reading) }, onSkip = { goTo(SetupStep.Categories) })
         SetupStep.Reading -> ReadingStep { goTo(SetupStep.Found) }
-        SetupStep.Found -> FoundStep { hasSenders, _ -> goTo(if (hasSenders) SetupStep.Sources else SetupStep.Categories) }
+        SetupStep.Found -> FoundStep { hasSenders -> goTo(if (hasSenders) SetupStep.Sources else SetupStep.Categories) }
         SetupStep.Sources -> SourcesStep { goTo(SetupStep.Categories) }
         SetupStep.Categories -> StepPage(
             title = stringResource(R.string.setup_categories_title),
@@ -167,14 +167,13 @@ private fun ReadingStep(onRead: () -> Unit) {
 
 // Says plainly what was read and what was skipped, before asking anything.
 @Composable
-private fun FoundStep(onNext: (hasSenders: Boolean, hasCards: Boolean) -> Unit) {
+private fun FoundStep(onNext: (hasSenders: Boolean) -> Unit) {
     val app = LocalContext.current.hisab
     val summary = (app.scan.collectAsState().value as? ScanState.Finished)?.summary
     val scope = rememberCoroutineScope()
     val next: () -> Unit = {
         scope.launch {
-            val (senders, cards) = withContext(Dispatchers.IO) { app.ledger.undecidedSenders().isNotEmpty() to app.ledger.reviewsFromMoneySources().isNotEmpty() }
-            onNext(senders, cards)
+            onNext(withContext(Dispatchers.IO) { app.ledger.undecidedSenders().isNotEmpty() })
         }
     }
     if (summary == null) {

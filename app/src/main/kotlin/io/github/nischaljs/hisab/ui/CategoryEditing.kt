@@ -140,7 +140,8 @@ fun CategoriesEditor(modifier: Modifier = Modifier) {
                     uses = uses,
                     onRename = { editing = Editing.Rename(category) },
                     onRemove = {
-                        if (uses == 0L) change({ removeCategory(category.id, moveTo = null) }) {}
+                        // Counts can be a moment old; if the category got an entry meanwhile, ask where to move it.
+                        if (uses == 0L) change({ removeCategory(category.id, moveTo = null) }) { removed -> if (!removed) editing = Editing.Move(category, 1) }
                         else editing = Editing.Move(category, uses)
                     },
                 )
@@ -164,10 +165,10 @@ fun CategoriesEditor(modifier: Modifier = Modifier) {
         )
         is Editing.Move -> MoveEntriesDialog(
             category = current.category,
-            uses = current.uses,
+            uses = data.uses[current.category.id]?.takeIf { it > 0 } ?: current.uses,
             targets = (if (current.category.kind == AccountKind.Expense) data.spending else data.income).filter { it.id != current.category.id },
             onDismiss = close,
-            onMove = { target -> change({ removeCategory(current.category.id, moveTo = target) }) { close() } },
+            onMove = { target -> change({ removeCategory(current.category.id, moveTo = target) }) { removed -> if (removed) close() } },
         )
         null -> Unit
     }
