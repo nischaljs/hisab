@@ -30,7 +30,7 @@ class HisabRobot {
         return found
     }
 
-    private fun onScreen(): String = device.findObjects(By.text(Pattern.compile(".+"))).joinToString(" | ") { it.text }
+    private fun onScreen(): String = device.findObjects(By.text(Pattern.compile(".+"))).joinToString(" | ") { runCatching { it.text }.getOrDefault("?") }
 
     fun waitUntilGone(text: String) {
         assertTrue("Expected \"$text\" to go away", device.wait(Until.gone(By.textContains(text)), WAIT_MS))
