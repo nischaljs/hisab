@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nischaljs.hisab.R
 import io.github.nischaljs.hisab.ledger.EntryLine
-import java.time.YearMonth
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
@@ -94,13 +93,13 @@ fun ValueRow(label: String, value: String, modifier: Modifier = Modifier, onClic
 fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
 @Composable
-fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit) {
+fun MonthSwitcher(month: CalendarMonth, monthsAgo: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        IconButton(onClick = { onChange(month.minusMonths(1)) }) {
+        IconButton(onClick = { onChange(monthsAgo + 1) }, enabled = hasCalendarMonth(monthsAgo + 1)) {
             Icon(painterResource(R.drawable.ic_back), stringResource(R.string.month_previous))
         }
-        Text(month.label(), style = MaterialTheme.typography.titleMedium)
-        IconButton(onClick = { onChange(month.plusMonths(1)) }, enabled = month < YearMonth.now()) {
+        Text(month.label, style = MaterialTheme.typography.titleMedium)
+        IconButton(onClick = { onChange(monthsAgo - 1) }, enabled = monthsAgo > 0) {
             Icon(painterResource(R.drawable.ic_next), stringResource(R.string.month_next))
         }
     }

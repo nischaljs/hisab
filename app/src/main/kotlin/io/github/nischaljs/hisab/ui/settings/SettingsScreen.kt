@@ -56,6 +56,7 @@ import io.github.nischaljs.hisab.ui.LocalResumeCount
 import io.github.nischaljs.hisab.ui.BackupCodeDialog
 import io.github.nischaljs.hisab.ui.Panel
 import io.github.nischaljs.hisab.ui.SectionTitle
+import io.github.nischaljs.hisab.ui.AppCalendar
 import io.github.nischaljs.hisab.ui.dateTimeLabel
 import io.github.nischaljs.hisab.ui.home.SMS_PERMISSIONS
 import kotlinx.coroutines.Dispatchers
@@ -173,6 +174,27 @@ private fun MainSettings(contentPadding: PaddingValues, onOpen: (Page) -> Unit, 
                                 app.unlocked = true
                                 lockOn = wanted
                             }
+                        },
+                    )
+                }
+            }
+
+            SectionTitle(stringResource(R.string.settings_calendar))
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.settings_calendar_bs), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.settings_calendar_bs_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = AppCalendar.bikramSambat,
+                        onCheckedChange = { wanted ->
+                            app.prefs.bikramSambat = wanted
+                            AppCalendar.bikramSambat = wanted
                         },
                     )
                 }

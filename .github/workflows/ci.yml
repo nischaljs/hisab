@@ -30,7 +30,7 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hisab.jks"
             echo "HISAB_KEYSTORE_FILE=$RUNNER_TEMP/hisab.jks" >> "$GITHUB_ENV"
           fi
-      - run: ./gradlew :parser:test :ledger:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+      - run: ./gradlew :parser:test :ledger:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
         env:
           HISAB_KEYSTORE_PASSWORD: ${{ secrets.HISAB_KEYSTORE_PASSWORD }}
       - name: App has no internet permission

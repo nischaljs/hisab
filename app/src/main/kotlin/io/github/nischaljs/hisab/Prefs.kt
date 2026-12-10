@@ -31,4 +31,8 @@ class Prefs(context: Context) {
     var inboxScanned: Boolean
         get() = store.getBoolean("inbox_scanned", false)
         set(value) = store.edit { putBoolean("inbox_scanned", value) }
+
+    var bikramSambat: Boolean
+        get() = store.getBoolean("bikram_sambat", true)
+        set(value) = store.edit { putBoolean("bikram_sambat", value) }
 }

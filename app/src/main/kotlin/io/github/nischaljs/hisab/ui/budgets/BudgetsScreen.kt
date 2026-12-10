@@ -32,23 +32,23 @@ import io.github.nischaljs.hisab.ledger.AccountKind
 import io.github.nischaljs.hisab.parser.parsePaisa
 import io.github.nischaljs.hisab.ui.RowDivider
 import io.github.nischaljs.hisab.ui.MonthSwitcher
+import io.github.nischaljs.hisab.ui.calendarMonth
 import io.github.nischaljs.hisab.ui.SectionTitle
-import io.github.nischaljs.hisab.ui.period
 import io.github.nischaljs.hisab.ui.plainAmount
 import io.github.nischaljs.hisab.ui.rememberLedger
 import io.github.nischaljs.hisab.ui.rememberLedgerWriter
 import io.github.nischaljs.hisab.ui.rupees
-import java.time.YearMonth
 
 private data class CategoryLine(val category: Account, val spent: Long, val limit: Long?)
 
 @Composable
 fun BudgetsScreen(contentPadding: PaddingValues) {
-    var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
+    var monthsAgo by rememberSaveable { mutableStateOf(0) }
+    val month = calendarMonth(monthsAgo)
     var editing by remember { mutableStateOf<CategoryLine?>(null) }
     val write = rememberLedgerWriter()
     val lines = rememberLedger(emptyList<CategoryLine>(), month) {
-        val period = month.period()
+        val period = month.period
         val spent = totals(AccountKind.Expense, period).associate { it.category.id to it.paisa }
         val limits = budgets(period).associate { it.category.id to it.limitPaisa }
         categories(AccountKind.Expense)
@@ -61,7 +61,7 @@ fun BudgetsScreen(contentPadding: PaddingValues) {
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.padding(horizontal = 16.dp)) {
         item {
             Text(stringResource(R.string.tab_budgets), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
-            MonthSwitcher(month) { month = it }
+            MonthSwitcher(month, monthsAgo) { monthsAgo = it }
             Column(Modifier.padding(top = 8.dp)) {
                 Column {
                     Text(stringResource(R.string.budget_spent_of, rupees(totalSpent)), style = MaterialTheme.typography.headlineSmall)

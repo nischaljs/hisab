@@ -33,25 +33,25 @@ import io.github.nischaljs.hisab.ledger.EntryLine
 import io.github.nischaljs.hisab.ui.EmptyState
 import io.github.nischaljs.hisab.ui.EntryRow
 import io.github.nischaljs.hisab.ui.MonthSwitcher
+import io.github.nischaljs.hisab.ui.calendarMonth
 import io.github.nischaljs.hisab.ui.dayLabel
 import io.github.nischaljs.hisab.ui.dayOf
-import io.github.nischaljs.hisab.ui.period
 import io.github.nischaljs.hisab.ui.rememberLedger
 import io.github.nischaljs.hisab.ui.rupees
-import java.time.YearMonth
 
 @Composable
 fun ActivityScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit) {
-    var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
+    var monthsAgo by rememberSaveable { mutableStateOf(0) }
     var search by rememberSaveable { mutableStateOf("") }
-    val lines = rememberLedger(emptyList<EntryLine>(), month, search) { entries(month.period(), search = search) }
+    val month = calendarMonth(monthsAgo)
+    val lines = rememberLedger(emptyList<EntryLine>(), month, search) { entries(month.period, search = search) }
     val spent = lines.filter { it.paisa < 0 && it.category != null }.sumOf { -it.paisa }
     val received = lines.filter { it.paisa > 0 }.sumOf { it.paisa }
 
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.padding(horizontal = 16.dp)) {
         item {
             Text(stringResource(R.string.tab_activity), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
-            MonthSwitcher(month) { month = it }
+            MonthSwitcher(month, monthsAgo) { monthsAgo = it }
             SearchField(search) { search = it }
             Text(
                 stringResource(R.string.activity_totals, rupees(spent), rupees(received)),
