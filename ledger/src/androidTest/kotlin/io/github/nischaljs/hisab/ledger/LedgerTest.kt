@@ -32,6 +32,23 @@ class LedgerTest {
     }
 
     @Test
+    fun refundsLowerSpendingAndIncomeIsPositive() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val food = ledger.accountByKey("category:food")!!
+        val shopping = ledger.accountByKey("category:shopping")!!
+        val salary = ledger.accountByKey(OTHER_INCOME)!!
+        ledger.record(1_000, Entry("NPR", listOf(Posting(bank.id, -45_000), Posting(food.id, 45_000))), null, "sms")
+        ledger.record(1_100, Entry("NPR", listOf(Posting(bank.id, 5_000), Posting(food.id, -5_000))), null, "sms")
+        ledger.record(1_200, Entry("NPR", listOf(Posting(bank.id, 9_000), Posting(shopping.id, -9_000))), null, "sms")
+        ledger.record(1_300, Entry("NPR", listOf(Posting(bank.id, 70_000), Posting(salary.id, -70_000))), null, "sms")
+
+        val spending = ledger.totals(AccountKind.Expense, Period(0, 2_000)).associate { it.category.id to it.paisa }
+        assertEquals(40_000L, spending[food.id])
+        assertEquals(-9_000L, spending[shopping.id])
+        assertEquals(70_000L, ledger.totals(AccountKind.Income, Period(0, 2_000)).single().paisa)
+    }
+
+    @Test
     fun bankBalanceAnchorsTheOpeningBalance() {
         val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
         val food = ledger.accountByKey("category:food")!!

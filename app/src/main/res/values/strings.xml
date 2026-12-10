@@ -58,7 +58,7 @@
 
     <string name="summary_title">Month summary</string>
     <string name="summary_card_title">Your %1$s</string>
-    <string name="summary_close">Close</string>
+    <string name="summary_close">Close month summary</string>
     <string name="summary_spent">Spent</string>
     <string name="summary_received">Received</string>
     <string name="summary_net">Net</string>

@@ -23,5 +23,6 @@ class MonthSummaryTest {
         robot.scrollUntilVisible("Other spending")
         robot.waitFor("Rs 1,275")
         robot.waitUntilGone("eSewa")
+        robot.waitUntilGone("Income by category")
     }
 }

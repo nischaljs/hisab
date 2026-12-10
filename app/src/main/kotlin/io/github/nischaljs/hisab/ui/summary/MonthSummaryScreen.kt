@@ -65,14 +65,14 @@ fun isFirstWeekOf(month: CalendarMonth): Boolean =
     ChronoUnit.DAYS.between(dayOf(month.period.from), LocalDate.now()) < CARD_DAYS
 
 @Composable
-fun LastMonthCard(month: CalendarMonth, summary: MonthSummary, onOpen: () -> Unit, onClose: () -> Unit) {
+fun LastMonthCard(month: CalendarMonth, monthBefore: CalendarMonth?, summary: MonthSummary, onOpen: () -> Unit, onClose: () -> Unit) {
     Panel(onClick = onOpen) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.summary_card_title, month.label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.summary_close)) }
             }
-            SummaryNumbers(summary, monthBefore(1)?.label)
+            SummaryNumbers(summary, monthBefore?.label)
             if (summary.topSpending.isNotEmpty()) {
                 Text(
                     stringResource(R.string.summary_top_spending),
@@ -91,7 +91,9 @@ fun MonthSummaryPage(contentPadding: PaddingValues, startMonthsAgo: Int, onBack:
     var monthsAgo by rememberSaveable { mutableIntStateOf(startMonthsAgo) }
     val month = calendarMonth(monthsAgo)
     val before = monthBefore(monthsAgo)
-    val summary = rememberLedger<MonthSummary?>(null, month, before) { summaryOf(month.period, before?.period) }
+    // Tagged with its month, so switching months never shows the previous month's numbers while loading.
+    val loaded = rememberLedger<Pair<Period, MonthSummary>?>(null, month, before) { month.period to summaryOf(month.period, before?.period) }
+    val summary = loaded?.takeIf { it.first == month.period }?.second
 
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.padding(horizontal = 16.dp)) {
         item {

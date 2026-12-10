@@ -132,6 +132,7 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
                 Column(Modifier.padding(top = 16.dp)) {
                     LastMonthCard(
                         month = lastMonth,
+                        monthBefore = monthBeforeLast,
                         summary = summary,
                         onOpen = { onOpenSummary(1) },
                         onClose = {
