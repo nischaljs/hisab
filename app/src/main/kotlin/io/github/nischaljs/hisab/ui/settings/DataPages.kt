@@ -35,6 +35,7 @@ import io.github.nischaljs.hisab.ledger.LearnedFormat
 import io.github.nischaljs.hisab.ledger.Source
 import io.github.nischaljs.hisab.parser.parsePaisa
 import io.github.nischaljs.hisab.parser.senderName
+import io.github.nischaljs.hisab.ui.CategoriesEditor
 import io.github.nischaljs.hisab.ui.EmptyState
 import io.github.nischaljs.hisab.ui.Panel
 import io.github.nischaljs.hisab.ui.RowDivider
@@ -174,6 +175,16 @@ fun SourcesPage(contentPadding: PaddingValues, onBack: () -> Unit) {
                 Switch(checked = source.isMoney, onCheckedChange = { app.intake.decideSource(source.sender, it, linkedAccountId = source.accountId) })
             }
             RowDivider()
+        }
+    }
+}
+
+@Composable
+fun CategoriesPage(contentPadding: PaddingValues, onBack: () -> Unit) {
+    LazyColumn(contentPadding = contentPadding, modifier = Modifier.padding(horizontal = 16.dp)) {
+        item {
+            PageHeader(stringResource(R.string.settings_categories), onBack)
+            CategoriesEditor()
         }
     }
 }

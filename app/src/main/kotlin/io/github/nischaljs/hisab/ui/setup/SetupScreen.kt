@@ -41,6 +41,7 @@ import io.github.nischaljs.hisab.intake.startInboxScan
 import io.github.nischaljs.hisab.ledger.UndecidedSender
 import io.github.nischaljs.hisab.parser.SenderKind
 import io.github.nischaljs.hisab.parser.knownSender
+import io.github.nischaljs.hisab.ui.CategoriesEditor
 import io.github.nischaljs.hisab.ui.SourceQuestion
 import io.github.nischaljs.hisab.ui.bankSenders
 import io.github.nischaljs.hisab.ui.home.SMS_PERMISSIONS
@@ -49,7 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class SetupStep { Welcome, Sms, Reading, Found, Sources, Teach, Backup, Code, Done }
+enum class SetupStep { Welcome, Sms, Reading, Found, Sources, Categories, Teach, Backup, Code, Done }
 
 // First run, one question per screen. The step is saved, so closing the app resumes here.
 @Composable
@@ -63,12 +64,16 @@ fun SetupScreen(onFinished: () -> Unit) {
 
     when (step) {
         SetupStep.Welcome -> WelcomeStep { goTo(SetupStep.Sms) }
-        SetupStep.Sms -> SmsStep(onAllowed = { goTo(SetupStep.Reading) }, onSkip = { goTo(SetupStep.Backup) })
+        SetupStep.Sms -> SmsStep(onAllowed = { goTo(SetupStep.Reading) }, onSkip = { goTo(SetupStep.Categories) })
         SetupStep.Reading -> ReadingStep { goTo(SetupStep.Found) }
-        SetupStep.Found -> FoundStep { hasSenders, hasCards ->
-            goTo(if (hasSenders) SetupStep.Sources else if (hasCards) SetupStep.Teach else SetupStep.Backup)
-        }
-        SetupStep.Sources -> SourcesStep { goTo(SetupStep.Teach) }
+        SetupStep.Found -> FoundStep { hasSenders -> goTo(if (hasSenders) SetupStep.Sources else SetupStep.Categories) }
+        SetupStep.Sources -> SourcesStep { goTo(SetupStep.Categories) }
+        SetupStep.Categories -> StepPage(
+            title = stringResource(R.string.setup_categories_title),
+            body = stringResource(R.string.setup_categories_body),
+            primary = stringResource(R.string.setup_categories_done),
+            onPrimary = { goTo(SetupStep.Teach) },
+        ) { CategoriesEditor(Modifier.padding(top = 8.dp)) }
         SetupStep.Teach -> TeachStep { goTo(SetupStep.Backup) }
         SetupStep.Backup -> BackupStep(onChosen = { goTo(SetupStep.Code) }, onLater = { goTo(SetupStep.Done) })
         SetupStep.Code -> CodeStep { goTo(SetupStep.Done) }
@@ -162,14 +167,13 @@ private fun ReadingStep(onRead: () -> Unit) {
 
 // Says plainly what was read and what was skipped, before asking anything.
 @Composable
-private fun FoundStep(onNext: (hasSenders: Boolean, hasCards: Boolean) -> Unit) {
+private fun FoundStep(onNext: (hasSenders: Boolean) -> Unit) {
     val app = LocalContext.current.hisab
     val summary = (app.scan.collectAsState().value as? ScanState.Finished)?.summary
     val scope = rememberCoroutineScope()
     val next: () -> Unit = {
         scope.launch {
-            val (senders, cards) = withContext(Dispatchers.IO) { app.ledger.undecidedSenders().isNotEmpty() to app.ledger.reviewsFromMoneySources().isNotEmpty() }
-            onNext(senders, cards)
+            onNext(withContext(Dispatchers.IO) { app.ledger.undecidedSenders().isNotEmpty() })
         }
     }
     if (summary == null) {

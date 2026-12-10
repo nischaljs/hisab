@@ -3,6 +3,7 @@ package io.github.nischaljs.hisab
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -32,11 +33,28 @@ class HisabRobot {
 
     private fun onScreen(): String = device.findObjects(By.text(Pattern.compile(".+"))).joinToString(" | ") { runCatching { it.text }.getOrDefault("?") }
 
+    fun typeText(text: String) {
+        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+        assertNotNull("Expected a text field", field)
+        field.text = text
+    }
+
     fun waitUntilGone(text: String) {
         assertTrue("Expected \"$text\" to go away", device.wait(Until.gone(By.textContains(text)), WAIT_MS))
     }
 
-    fun tap(text: String) = waitFor(text).click()
+    // The screen can redraw between finding and clicking, so find again and retry.
+    fun tap(text: String) {
+        repeat(3) { attempt ->
+            try {
+                device.waitForIdle()
+                waitFor(text).click()
+                return
+            } catch (e: StaleObjectException) {
+                if (attempt == 2) throw e
+            }
+        }
+    }
 
     fun scrollUntilVisible(text: String) {
         repeat(12) {

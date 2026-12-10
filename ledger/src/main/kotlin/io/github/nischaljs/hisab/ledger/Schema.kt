@@ -98,6 +98,11 @@ internal val SEED_ACCOUNTS = listOf(
 )
 
 const val OTHER_SPENDING = "category:other"
+internal const val OWN_CATEGORY_PREFIX = "category:own:"
 const val OTHER_INCOME = "category:income-other"
 const val CASH = "cash"
 internal const val OPENING = "equity:opening"
+
+// Only spending and income categories can go, and never the two that catch messages no rule fits.
+val Account.canBeRemoved: Boolean
+    get() = (kind == AccountKind.Expense || kind == AccountKind.Income) && key != OTHER_SPENDING && key != OTHER_INCOME

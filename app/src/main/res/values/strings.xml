@@ -235,6 +235,33 @@
     <string name="sources_empty">No senders yet</string>
     <string name="sources_empty_hint">Senders appear here after Hisab reads your messages.</string>
 
+    <string name="category_new">New</string>
+    <string name="category_new_spending">New spending category</string>
+    <string name="category_new_income">New income category</string>
+    <string name="category_rename">Rename category</string>
+    <string name="category_name">Name</string>
+    <string name="category_taken">You already have a category with this name</string>
+    <string name="category_remove">Remove %1$s</string>
+    <string name="category_remove_title">Remove %1$s?</string>
+    <plurals name="category_move_body">
+        <item quantity="one">%1$d entry uses %2$s. Move it to:</item>
+        <item quantity="other">%1$d entries use %2$s. Move them to:</item>
+    </plurals>
+    <string name="category_move_budget">Payee rules move too. A budget on %1$s is removed.</string>
+    <plurals name="category_uses">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <string name="category_unused">Not used yet</string>
+    <string name="category_fallback">Used when nothing else fits</string>
+    <string name="categories_spending">Spending</string>
+    <string name="categories_income">Income</string>
+    <string name="settings_categories">Categories</string>
+    <string name="settings_categories_body">Add, rename or remove</string>
+    <string name="setup_categories_title">Your categories</string>
+    <string name="setup_categories_body">Hisab sorts payments into these. Remove what you do not need and add your own. You can change them later in Settings.</string>
+    <string name="setup_categories_done">Looks good</string>
+
     <string name="lock_title">Hisab is locked</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_confirm">Confirm it is you</string>
