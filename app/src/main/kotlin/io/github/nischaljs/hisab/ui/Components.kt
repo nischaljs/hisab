@@ -121,6 +121,14 @@ fun Notice(@DrawableRes icon: Int, title: String, body: String, action: (@Compos
 }
 
 @Composable
+fun PageHeader(title: String, onBack: () -> Unit) {
+    Row(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.action_back)) }
+        Text(title, style = MaterialTheme.typography.headlineSmall)
+    }
+}
+
+@Composable
 fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.titleMedium)

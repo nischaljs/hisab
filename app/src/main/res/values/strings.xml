@@ -56,6 +56,22 @@
     <string name="activity_empty">Nothing here</string>
     <string name="activity_empty_hint">No entries match this month or search.</string>
 
+    <string name="summary_title">Month summary</string>
+    <string name="summary_card_title">Your %1$s</string>
+    <string name="summary_close">Close</string>
+    <string name="summary_spent">Spent</string>
+    <string name="summary_received">Received</string>
+    <string name="summary_net">Net</string>
+    <string name="summary_less_than">%1$s less spent than %2$s</string>
+    <string name="summary_more_than">%1$s more spent than %2$s</string>
+    <string name="summary_same_as">Same spending as %1$s</string>
+    <string name="summary_top_spending">Most spent on</string>
+    <string name="summary_spending_by_category">Spending by category</string>
+    <string name="summary_income_by_category">Income by category</string>
+    <string name="summary_share">%1$d%%</string>
+    <string name="summary_empty">Nothing this month</string>
+    <string name="summary_empty_hint">No spending or income was saved in this month.</string>
+
     <string name="entry_transfer">Transfer</string>
     <string name="entry_category_memory">Hisab will use this category for this payee next time.</string>
     <string name="entry_delete">Delete</string>

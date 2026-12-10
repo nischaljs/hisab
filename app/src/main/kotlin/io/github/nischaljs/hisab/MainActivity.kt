@@ -2,6 +2,7 @@ package io.github.nischaljs.hisab
 
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
@@ -49,6 +50,7 @@ import io.github.nischaljs.hisab.ui.home.HomeScreen
 import io.github.nischaljs.hisab.intake.READING_RULES
 import io.github.nischaljs.hisab.intake.startInboxScan
 import io.github.nischaljs.hisab.ui.settings.SettingsScreen
+import io.github.nischaljs.hisab.ui.summary.MonthSummaryPage
 import io.github.nischaljs.hisab.ui.setup.SetupScreen
 import io.github.nischaljs.hisab.ui.tourTarget
 import kotlinx.coroutines.delay
@@ -139,8 +141,10 @@ private fun AppShell() {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var openEntry by rememberSaveable { mutableStateOf<Long?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var summaryMonthsAgo by rememberSaveable { mutableStateOf<Int?>(null) }
     var touring by remember { mutableStateOf(false) }
     val tour = remember { TourState() }
+    BackHandler(enabled = summaryMonthsAgo != null) { summaryMonthsAgo = null }
 
     LaunchedEffect(tab) {
         if (tab == Tab.Home && !app.prefs.tourSeen) {
@@ -158,7 +162,10 @@ private fun AppShell() {
                         Tab.entries.forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
-                                onClick = { tab = item },
+                                onClick = {
+                                    tab = item
+                                    summaryMonthsAgo = null
+                                },
                                 icon = { Icon(painterResource(item.icon), null) },
                                 label = { Text(stringResource(item.label)) },
                             )
@@ -166,7 +173,7 @@ private fun AppShell() {
                     }
                 },
                 floatingActionButton = {
-                    if (tab == Tab.Home || tab == Tab.Activity) {
+                    if (summaryMonthsAgo == null && (tab == Tab.Home || tab == Tab.Activity)) {
                         FloatingActionButton(onClick = { adding = true }, modifier = Modifier.tourTarget("add")) {
                             Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add_title))
                         }
@@ -180,9 +187,13 @@ private fun AppShell() {
                     top = padding.calculateTopPadding(),
                     bottom = padding.calculateBottomPadding() + 88.dp,
                 )
-                when (tab) {
-                    Tab.Home -> HomeScreen(content, onOpenEntry = { openEntry = it }, onSeeAll = { tab = Tab.Activity })
-                    Tab.Activity -> ActivityScreen(content, onOpenEntry = { openEntry = it })
+                val openSummary: (Int) -> Unit = { summaryMonthsAgo = it }
+                val shownSummary = summaryMonthsAgo
+                if (shownSummary != null) {
+                    MonthSummaryPage(content, shownSummary) { summaryMonthsAgo = null }
+                } else when (tab) {
+                    Tab.Home -> HomeScreen(content, onOpenEntry = { openEntry = it }, onSeeAll = { tab = Tab.Activity }, onOpenSummary = openSummary)
+                    Tab.Activity -> ActivityScreen(content, onOpenEntry = { openEntry = it }, onOpenSummary = openSummary)
                     Tab.Budgets -> BudgetsScreen(content)
                     Tab.Settings -> SettingsScreen(content, onShowTour = {
                         app.prefs.tourSeen = false
@@ -190,7 +201,7 @@ private fun AppShell() {
                     })
                 }
             }
-            if (touring && tab == Tab.Home) {
+            if (touring && tab == Tab.Home && summaryMonthsAgo == null) {
                 TourOverlay(tour, TOUR) {
                     touring = false
                     app.prefs.tourSeen = true

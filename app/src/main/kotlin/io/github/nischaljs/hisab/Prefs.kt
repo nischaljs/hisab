@@ -32,6 +32,11 @@ class Prefs(context: Context) {
         get() = store.getBoolean("inbox_scanned", false)
         set(value) = store.edit { putBoolean("inbox_scanned", value) }
 
+    // Start of the month whose summary card the user closed, so it stays closed for that month only.
+    var dismissedSummaryMonthStart: Long
+        get() = store.getLong("dismissed_summary_month_start", 0)
+        set(value) = store.edit { putLong("dismissed_summary_month_start", value) }
+
     var bikramSambat: Boolean
         get() = store.getBoolean("bikram_sambat", true)
         set(value) = store.edit { putBoolean("bikram_sambat", value) }

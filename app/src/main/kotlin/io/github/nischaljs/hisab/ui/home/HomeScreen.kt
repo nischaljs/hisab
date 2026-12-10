@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +50,12 @@ import io.github.nischaljs.hisab.ui.SectionTitle
 import io.github.nischaljs.hisab.ui.SourceQuestion
 import io.github.nischaljs.hisab.ui.bankSenders
 import io.github.nischaljs.hisab.ui.calendarMonth
+import io.github.nischaljs.hisab.ui.hasCalendarMonth
+import io.github.nischaljs.hisab.ui.summary.LastMonthCard
+import io.github.nischaljs.hisab.ui.summary.MonthSummary
+import io.github.nischaljs.hisab.ui.summary.isFirstWeekOf
+import io.github.nischaljs.hisab.ui.summary.monthBefore
+import io.github.nischaljs.hisab.ui.summary.summaryOf
 import io.github.nischaljs.hisab.ui.rememberLedger
 import io.github.nischaljs.hisab.ui.rupees
 import io.github.nischaljs.hisab.ui.tourTarget
@@ -59,6 +66,7 @@ private data class HomeData(
     val spent: Long = 0,
     val received: Long = 0,
     val budgetLimit: Long = 0,
+    val lastMonthSummary: MonthSummary? = null,
     val newSenders: List<UndecidedSender> = emptyList(),
     val moneyBanks: List<String> = emptyList(),
     val reviewCount: Int = 0,
@@ -72,7 +80,7 @@ private data class HomeData(
 val SMS_PERMISSIONS = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
 
 @Composable
-fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSeeAll: () -> Unit) {
+fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSeeAll: () -> Unit, onOpenSummary: (monthsAgo: Int) -> Unit) {
     val context = LocalContext.current
     val app = context.hisab
     val month = calendarMonth()
@@ -89,10 +97,16 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
         if (smsAllowed && !app.prefs.inboxScanned) startInboxScan(context)
     }
 
-    val data = rememberLedger(HomeData(), month, showAllReviews) {
+    val lastMonth = calendarMonth(1)
+    var dismissedMonthStart by remember { mutableLongStateOf(app.prefs.dismissedSummaryMonthStart) }
+    val wantLastMonthCard = hasCalendarMonth(1) && isFirstWeekOf(month) && dismissedMonthStart != lastMonth.period.from
+    val monthBeforeLast = monthBefore(1)
+
+    val data = rememberLedger(HomeData(), month, showAllReviews, wantLastMonthCard) {
         val period = month.period
         val waiting = reviewsFromMoneySources()
         HomeData(
+            lastMonthSummary = if (wantLastMonthCard) summaryOf(lastMonth.period, monthBeforeLast?.period) else null,
             spent = totals(AccountKind.Expense, period).sumOf { it.paisa },
             received = totals(AccountKind.Income, period).sumOf { it.paisa },
             budgetLimit = budgets(period).sumOf { it.limitPaisa },
@@ -111,7 +125,23 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
     }
 
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.padding(horizontal = 16.dp)) {
-        item { MonthSummary(month, data, Modifier.padding(top = 24.dp, bottom = 8.dp).tourTarget("spent")) }
+        item { SpentThisMonth(month, data, Modifier.padding(top = 24.dp, bottom = 8.dp).tourTarget("spent")) }
+
+        data.lastMonthSummary?.takeIf { wantLastMonthCard && !it.isEmpty }?.let { summary ->
+            item(key = "last-month") {
+                Column(Modifier.padding(top = 16.dp)) {
+                    LastMonthCard(
+                        month = lastMonth,
+                        summary = summary,
+                        onOpen = { onOpenSummary(1) },
+                        onClose = {
+                            app.prefs.dismissedSummaryMonthStart = lastMonth.period.from
+                            dismissedMonthStart = lastMonth.period.from
+                        },
+                    )
+                }
+            }
+        }
 
         if (!smsAllowed) {
             item {
@@ -189,7 +219,7 @@ fun HomeScreen(contentPadding: PaddingValues, onOpenEntry: (Long) -> Unit, onSee
 }
 
 @Composable
-private fun MonthSummary(month: CalendarMonth, data: HomeData, modifier: Modifier) {
+private fun SpentThisMonth(month: CalendarMonth, data: HomeData, modifier: Modifier) {
     Column(modifier) {
         Text(
             stringResource(R.string.home_spent_in, month.label),
