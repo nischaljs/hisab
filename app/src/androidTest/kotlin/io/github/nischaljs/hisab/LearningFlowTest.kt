@@ -4,7 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// Run by scripts/e2e.sh after setup, once the second SMS is sent.
+// Run by scripts/e2e.sh after setup; each test follows the SMS it needs.
 @RunWith(AndroidJUnit4::class)
 class LearningFlowTest {
 
@@ -14,6 +14,13 @@ class LearningFlowTest {
     fun readsSecondMessageAutomatically() {
         robot.launch()
         robot.waitFor("SALEWA SHOP")
-        robot.waitFor("Rs 9,050.50")
+        robot.waitFor("−Rs 1,200")
+    }
+
+    @Test
+    fun savesClearMessageWithoutAsking() {
+        robot.launch()
+        robot.waitFor("−Rs 75")
+        robot.waitUntilGone("Check 1 message")
     }
 }

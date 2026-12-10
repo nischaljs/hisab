@@ -4,8 +4,9 @@ set -euo pipefail
 
 APP=io.github.nischaljs.hisab
 RUNNER=$APP.test/androidx.test.runner.AndroidJUnitRunner
-FIRST="Dear Customer, your A/C XXXX1234 has been debited by NPR 450.00 on 09-12-2026 for BHATBHATENI. Avl Bal NPR 10,250.50. Ref 88213"
-SECOND="Dear Customer, your A/C XXXX1234 has been debited by NPR 1,200.00 on 10-12-2026 for SALEWA SHOP. Avl Bal NPR 9,050.50. Ref 88355"
+FIRST="Dear Customer, NPR 450.00 has been debited for BHATBHATENI on 09-12-2026. Ref 88213"
+SECOND="Dear Customer, NPR 1,200.00 has been debited for SALEWA SHOP on 10-12-2026. Ref 88355"
+CLEAR="Your A/C XXXX1234 has been debited by NPR 75.00 for tea. Avl Bal NPR 8,975.50"
 
 run_test() {
     local output
@@ -32,3 +33,6 @@ run_test "SetupTest#walksSetupAndTeachesFirstMessage"
 
 adb emu sms send 9800000001 "$SECOND"
 run_test "LearningFlowTest#readsSecondMessageAutomatically"
+
+adb emu sms send 9800000001 "$CLEAR"
+run_test "LearningFlowTest#savesClearMessageWithoutAsking"

@@ -1,6 +1,8 @@
 package io.github.nischaljs.hisab.parser
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -96,5 +98,38 @@ class NepalFormatsTest {
         assertEquals("9800000001", smsSender("9800000001"))
         assertEquals("Nabil_Alert", smsSender(" Nabil_Alert "))
         assertEquals("1415", smsSender("1415"))
+    }
+
+    @Test
+    fun clearGuessesNeedOneAmountAndAnAccountOrBalance() {
+        fun clear(text: String) = Message("Bank", text, 0).let { isClearGuess(it, (read(it, emptyList()) as Reading.Guess).transaction) }
+        assertTrue(clear("Your A/C XXXX1234 has been debited by NPR 450.00. Avl Bal NPR 10,250.50."))
+        assertTrue(clear("NPR 450.00 debited from A/C XXXX1234 for rent."))
+        assertFalse(clear("NPR 450.00 debited for rent."))
+        assertFalse(clear("NPR 450.00 debited from A/C XXXX1234, charge NPR 5.00."))
+        assertFalse(clear("NPR 5,000.00 will be debited from A/C XXXX1234 on 15-12 for EMI."))
+        assertTrue(clear("NPR 20,000.00 debited from A/C XXXX1234. Remarks: school fees due"))
+    }
+
+    @Test
+    fun creditCardUseIsSpendingAndNeedsALook() {
+        val message = Message("Bank", "Your Credit Card XXXX1234 has been used for NPR 2,000.00 at DARAZ. Avl Limit NPR 48,000.00", 0)
+        val guess = (read(message, emptyList()) as Reading.Guess).transaction
+        assertEquals(Direction.Out, guess.direction)
+        assertEquals(200_000L, guess.paisa)
+        assertFalse(isClearGuess(message, guess))
+    }
+
+    @Test
+    fun sameOpeningIsOneFormat() {
+        fun format(text: String) = Message("Bank", text, 0).let { formatOf(it, (read(it, emptyList()) as Reading.Guess).transaction) }
+        assertEquals(
+            format("Fund of NPR 450.00 debited to QR merchant ABC remarks lunch."),
+            format("Fund of NPR 1,200.00 debited to QR merchant XYZ remarks bus."),
+        )
+        assertNotEquals(
+            format("Fund of NPR 450.00 debited to QR merchant ABC."),
+            format("Fund of NPR 450.00 credited from QR merchant ABC."),
+        )
     }
 }
