@@ -26,6 +26,8 @@ class SetupTest {
         robot.waitFor("Track payments from")
         robot.tap("Yes, track it")
         robot.waitFor("Your categories")
+        // Until the list loads, the add buttons sit at the top and move down when it does.
+        robot.waitFor("Food & dining")
         robot.scrollUntilVisible("+ New spending category")
         robot.tap("+ New spending category")
         robot.typeText("Momo")
