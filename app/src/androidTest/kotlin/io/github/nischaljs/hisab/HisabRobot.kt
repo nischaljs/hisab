@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -55,6 +56,13 @@ class HisabRobot {
                 if (attempt == 2) throw e
             }
         }
+    }
+
+    // Scrolls in measured steps, so a fling cannot carry the list past an item in the middle.
+    fun scrollTo(text: String) {
+        val list = device.wait(Until.findObject(By.scrollable(true)), WAIT_MS)
+        assertNotNull("Expected a scrolling list", list)
+        list.scrollUntil(Direction.DOWN, Until.findObject(By.text(text)))
     }
 
     fun scrollUntilVisible(text: String) {
