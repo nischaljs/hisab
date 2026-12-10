@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import java.io.File
+import java.util.UUID
 
 private const val DUPLICATE_WINDOW_MS = 10 * 60_000L
 private const val ENTRY_COLUMNS = """
@@ -161,6 +162,47 @@ class Ledger private constructor(private val db: SQLiteDatabase) {
             arrayOf<Any>(categoryId, entryId),
         )
     }
+
+    // Null when a category of the same kind already has this name.
+    fun addCategory(kind: AccountKind, name: String): Account? = write {
+        val clean = name.trim()
+        if (clean.isEmpty() || categoryNamed(kind, clean, exceptId = null)) return@write null
+        account(kind, clean, "$OWN_CATEGORY_PREFIX${UUID.randomUUID()}")
+    }
+
+    fun renameCategory(id: Long, name: String): Boolean = write {
+        val category = accountById(id) ?: return@write false
+        val clean = name.trim()
+        if (clean.isEmpty() || categoryNamed(category.kind, clean, exceptId = id)) return@write false
+        db.update("accounts", values("name" to clean), "id = ?", arrayOf(id.toString())) > 0
+    }
+
+    fun categoryUseCounts(): Map<Long, Long> =
+        query(
+            """SELECT a.id, COUNT(p.entry_id) FROM accounts a LEFT JOIN postings p ON p.account_id = a.id
+               WHERE a.kind IN ('Income', 'Expense') GROUP BY a.id""",
+        ) { getLong(0) to getLong(1) }.toMap()
+
+    // Entries and payee rules move to moveTo; the removed category's budget is dropped.
+    fun removeCategory(id: Long, moveTo: Long?): Boolean = write {
+        val category = accountById(id) ?: return@write false
+        if (!category.canBeRemoved) return@write false
+        val used = count("SELECT COUNT(*) FROM postings WHERE account_id = ?", id) > 0
+        val target = moveTo?.let(::accountById)
+        if (target != null && (target.kind != category.kind || target.id == id)) return@write false
+        if (used && target == null) return@write false
+        if (target != null) {
+            db.execSQL("UPDATE postings SET account_id = ? WHERE account_id = ?", arrayOf<Any>(target.id, id))
+            db.execSQL("UPDATE merchant_rules SET account_id = ? WHERE account_id = ?", arrayOf<Any>(target.id, id))
+        } else {
+            db.delete("merchant_rules", "account_id = ?", arrayOf(id.toString()))
+        }
+        db.delete("budgets", "account_id = ?", arrayOf(id.toString()))
+        db.delete("accounts", "id = ?", arrayOf(id.toString())) > 0
+    }
+
+    private fun categoryNamed(kind: AccountKind, name: String, exceptId: Long?): Boolean =
+        count("SELECT COUNT(*) FROM accounts WHERE kind = ? AND name = ? COLLATE NOCASE AND id != ?", kind.name, name, exceptId ?: -1) > 0
 
     fun categoryFor(party: String): Long? =
         query("SELECT account_id FROM merchant_rules WHERE party = ?", party.normalizedParty()) { getLong(0) }.firstOrNull()

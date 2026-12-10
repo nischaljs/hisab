@@ -98,6 +98,10 @@ internal val SEED_ACCOUNTS = listOf(
 )
 
 const val OTHER_SPENDING = "category:other"
+internal const val OWN_CATEGORY_PREFIX = "category:own:"
 const val OTHER_INCOME = "category:income-other"
 const val CASH = "cash"
 internal const val OPENING = "equity:opening"
+
+// Hisab files a message here when no rule fits, so these two always exist.
+val Account.canBeRemoved: Boolean get() = key != OTHER_SPENDING && key != OTHER_INCOME

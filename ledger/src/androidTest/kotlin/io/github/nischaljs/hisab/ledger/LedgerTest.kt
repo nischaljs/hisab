@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -109,6 +110,27 @@ class LedgerTest {
 
         assertEquals(false, ledger.source("Ncell")?.isMoney)
         assertEquals(5_700L, ledger.balances().first { it.account.id == cash.id }.paisa)
+    }
+
+    @Test
+    fun removingAUsedCategoryMovesItsMoney() {
+        val bank = ledger.account(AccountKind.Asset, "Bank", "test:bank")
+        val rent = ledger.addCategory(AccountKind.Expense, "Hostel rent")!!
+        val family = ledger.accountByKey("category:family")!!
+        val period = Period(0, 10_000)
+        ledger.record(1_000, Entry("NPR", listOf(Posting(bank.id, -50_000), Posting(rent.id, 50_000))), "Hostel", "sms")
+        ledger.rememberCategory("Hostel", rent.id)
+        ledger.setBudget(rent.id, 100_000)
+
+        assertNull(ledger.addCategory(AccountKind.Expense, " hostel RENT "))
+        assertFalse(ledger.removeCategory(rent.id, moveTo = null))
+        assertTrue(ledger.removeCategory(rent.id, moveTo = family.id))
+
+        assertNull(ledger.accountById(rent.id))
+        assertEquals(family.id, ledger.categoryFor("Hostel"))
+        assertEquals(50_000L, ledger.totals(AccountKind.Expense, period).first { it.category.id == family.id }.paisa)
+        assertEquals(-50_000L, ledger.balances().first { it.account.id == bank.id }.paisa)
+        assertFalse(ledger.removeCategory(ledger.accountByKey(OTHER_SPENDING)!!.id, moveTo = family.id))
     }
 
     @Test

@@ -32,6 +32,12 @@ class HisabRobot {
 
     private fun onScreen(): String = device.findObjects(By.text(Pattern.compile(".+"))).joinToString(" | ") { runCatching { it.text }.getOrDefault("?") }
 
+    fun typeText(text: String) {
+        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+        assertNotNull("Expected a text field", field)
+        field.text = text
+    }
+
     fun waitUntilGone(text: String) {
         assertTrue("Expected \"$text\" to go away", device.wait(Until.gone(By.textContains(text)), WAIT_MS))
     }
